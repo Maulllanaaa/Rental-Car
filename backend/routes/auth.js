@@ -1,12 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../db");
-const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
 router.post("/login", async (req, res)=>{
     try{
-        const {email, password} = req.body;
+        const{email, password} = req.body
+        if(!email || !password){
+            return res.status(400).json({
+                pesan :" email/password wajib diisi"
+            });
+        }
+
         const result = await pool.query("SELECT * FROM admin WHERE email = $1", [email]);
         if(result.rows.length === 0 ){
             return res.status(401).json({
@@ -15,6 +20,13 @@ router.post("/login", async (req, res)=>{
         }
         const admin = result.rows[0];
         const cekPassword = await pool.query("SELECT crypt($1, $2)=$2 AS cocok", [password, admin.kata_sandi]);
+        const passwordValid = cekPassword.rows[0].cocok;
+        if(!passwordValid){
+            return res.status(401).json({
+                pesan : "email/password salah"
+            })
+        }
+
         const token = jwt.sign(
             {
                 id_admin : admin.id_admin,
@@ -23,7 +35,7 @@ router.post("/login", async (req, res)=>{
             },
             process.env.JWT_SECRET,
             {
-                expiresIn : process.env.JWT_EXPIRES_IN || "id"
+                expiresIn : process.env.JWT_EXPIRES_IN || "1d"
             }
         );
         res.json({
@@ -42,3 +54,5 @@ router.post("/login", async (req, res)=>{
         })
     }
 })
+
+module.exports = router;

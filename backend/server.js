@@ -1,7 +1,6 @@
 const cors = require("cors");
 const express = require("express");
 const app = express();
-const pool = require("./db");
 
 app.use(cors());
 app.use(express.json());
@@ -17,9 +16,6 @@ app.use("/api/auth", authRoutes);
 // kendaraan
 const kendaraanRoutes = require("./routes/kendaraan");
 app.use("/api/kendaraan", kendaraanRoutes);
-
-const autRoutes = require("./routes/auth");
-app.use("/api/auth", authRoutes);
 
 const PORT = 5000;
 app.listen(PORT, () => {
