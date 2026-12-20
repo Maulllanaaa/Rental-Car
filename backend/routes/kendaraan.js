@@ -66,4 +66,56 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
     }
 });
 
+router.put("/:id", verifikasiAdmin, async(req, res)=>{
+    try{
+        const{id} = req.params;
+        const{id_kategori, nama_kendaraan, merek, nomor_polisi, 
+            kapasitas, harga_per_hari, harga_per_perjalanan, deskripsi,
+            gambar, status
+        } = req.body;
+        const result = await pool.query(
+            `UPDATE kendaraan SET
+                id_kategori = $1,
+                nama_kendaraan = $2,
+                merek = $3,
+                nomor_polisi = $4,
+                kapasitas = $5,
+                harga_per_hari = $6,
+                harga_per_perjalanan = $7,
+                deskripsi = $8,
+                gambar = $9,
+                status = $10
+                WHERE id_kendaraan = $11
+                RETURNING *`,
+                [
+                id_kategori,
+                nama_kendaraan,
+                merek,
+                nomor_polisi,
+                kapasitas,
+                harga_per_hari,
+                harga_per_perjalanan,
+                deskripsi,
+                gambar,
+                status,
+                id
+                ]
+        );
+        if(result.rows.length === 0){
+            return res.status(404).json({
+                pesan : "kendaraan tidak ditemukan"
+            });
+        }
+        res.json({
+            pesan : "kendaraan berhasil diperbaharui",
+            data: result.rows[0]
+        });
+    }catch(err){
+        console.error(err.message);
+        res.status(500).json({
+            pesan : "terjadi kesalahan pada server"
+        });
+    }
+})
+
 module.exports = router;
