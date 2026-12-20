@@ -80,6 +80,25 @@ router.put("/:id", verifikasiAdmin, async(req, res)=>{
     }
 });
 
+router.delete("/:id", verifikasiAdmin, async(req, res)=>{
+    try{
+        const{id}=req.params;
+        const result = await pool.query(`DELETE FROM fasilitas WHERE id_fasilitas=$1 RETURNING*`,[id]);
+        if(result.rows.length === 0){
+            return res.status(404).json({
+                pesan : "fasilitas tidak ditemukan"
+            });
+        }
+        res.status(200).json({
+            pesan : "data berhsil dihapus"
+        });
+    }catch(err){
+        console.error("terjadi kesalahan saat hapus data", err.mesaage);
+        res.status(500).json({
+            pesan : "terjadi kesalahan pada server"
+        });
+    }
+});
 
 module.exports = router;
 
