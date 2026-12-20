@@ -116,6 +116,27 @@ router.put("/:id", verifikasiAdmin, async(req, res)=>{
             pesan : "terjadi kesalahan pada server"
         });
     }
-})
+});
+
+router.delete("/:id", verifikasiAdmin, async(req, res)=>{
+    try{
+        const {id} = req.params;
+        const result= await pool.query(`DELETE FROM kendaraan WHERE id_kedaraan = $1 RETURNING*`,[id]);
+        if(result.rows.length === 0){
+            return res.satatus(404).json({
+                pesan : "kendaran tidak ditemukan"
+            });
+        }
+        res.status(200).json({
+            pesan: "lendaraan berhasil ditemukan",
+            data: result.rows[0]
+        });
+    }catch(err){
+        console.error("error delete", err.message);
+        res.status(500).json({
+            pesan : "terjadi kesalahn pada server"
+        });
+    }
+});
 
 module.exports = router;
