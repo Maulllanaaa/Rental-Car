@@ -14,7 +14,7 @@ router.post("/login", async (req, res)=>{
             });
         }
         const admin = result.rows[0];
-        const passwordValid = await bcrypt.compare(password, admin.password);
+        const cekPassword = await pool.query("SELECT crypt($1, $2)=$2 AS cocok", [password, admin.kata_sandi]);
         const token = jwt.sign(
             {
                 id_admin : admin.id_admin,
