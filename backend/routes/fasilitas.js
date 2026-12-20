@@ -14,5 +14,22 @@ router.get("/", async(req, res)=>{
     }
 });
 
+router.get("/:id", async(req, res)=>{
+    try{
+        const{id} = req.params;
+        const result = await pool.query("SELECT * FROM kendaraan WHERE id_kendaraan = $1", [id]);
+        if(result.rows.length === 0){
+            return res.status(404).json({
+                pesan : "fasilitas tidak ditemukan"
+            });
+        }
+    }catch(err){
+        console.error("terjadi kesalah saat mengambil data", err.message);
+        res.status(500).json({
+            pesan : "terjadi kesalahan pada server"
+        });
+    }
+});
+
 module.exports = router;
 
