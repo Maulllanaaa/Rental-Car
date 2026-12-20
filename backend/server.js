@@ -9,10 +9,17 @@ app.use(express.urlencoded({extended: true}));
 
 app.get("/", (req, res) =>{
     res.send("Selamat datang di Server Backend Rental Kendaraan");
-})
+});
 
+const authRoutes = require("./routes/auth");
+app.use("/api/auth", authRoutes);
+
+// kendaraan
 const kendaraanRoutes = require("./routes/kendaraan");
 app.use("/api/kendaraan", kendaraanRoutes);
+
+const autRoutes = require("./routes/auth");
+app.use("/api/auth", authRoutes);
 
 const PORT = 5000;
 app.listen(PORT, () => {
