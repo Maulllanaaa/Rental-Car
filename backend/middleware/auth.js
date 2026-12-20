@@ -8,7 +8,7 @@ const verifikasiAdmin = (req,res, next)=>{
     }
     try{
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        if(decode.role !== "admin"){
+        if (decoded.role !== "admin"){
             return res.status(403).json({
                 pesan: "akses hanya admin"
             });

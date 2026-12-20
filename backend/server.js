@@ -8,7 +8,7 @@ app.use(express.json());
 app.use(express.urlencoded({extended: true}));
 
 app.get("/", (req, res) =>{
-    res,send("Selamat datang di Server Backend Rental Kendaraan");
+    res.send("Selamat datang di Server Backend Rental Kendaraan");
 })
 
 const kendaraanRoutes = require("./routes/kendaraan");
