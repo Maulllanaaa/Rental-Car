@@ -19,3 +19,15 @@ const pembatasanRequest = rateLimit({
     }
 });
 app.use(pembatasanRequest);
+
+app.get("/", (req, res) =>{
+    res,send("Selamat datang di Server Backend Rental Kendaraan");
+})
+
+const kendaraanRoutes = require("./routes/kendaraan");
+app.use("/api/kendaraan", kendaraanRoutes);
+
+const PORT = 5000;
+app.listen(PORT, () => {
+    console.log(`Server berhasil berjalan di http://localhost:${PORT}`);
+});
