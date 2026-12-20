@@ -53,7 +53,7 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
     }
 });
 
-router.put("/:id", verivikasiAdmin, async(req, res)=>{
+router.put("/:id", verifikasiAdmin, async(req, res)=>{
     try{
         const{id}=req.params;
         const{nama_fasilitas}=req.body;
@@ -62,7 +62,7 @@ router.put("/:id", verivikasiAdmin, async(req, res)=>{
                 pesan : "nama fasilitas wajib diisi"
             });
         }
-        const result = await pool.query(`UPDATE fasilitas SET nama_fasilitas=$1 WHERE id_fasilitas=$2 RETURNING*`,[nama_fasilits, id]);
+        const result = await pool.query(`UPDATE fasilitas SET nama_fasilitas=$1 WHERE id_fasilitas=$2 RETURNING*`,[nama_fasilitas, id]);
         if(result.rows.length === 0){
             return res.status(404).json({
                 pesan : "fasilitas tidak ditemukan"
