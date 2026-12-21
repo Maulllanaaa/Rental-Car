@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../db");
+const verifikasiAdmin = require("../middleware/auth");
 
 router.get("/", async(req, res)=>{
     try{
@@ -28,6 +29,27 @@ router.get("/:id", async(req, res)=>{
         console.error("terjadi kesalahan saat mengambil data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalhan pada server"
+        });
+    }
+});
+
+router.post("/", verifikasiAdmin, async(req, res)=>{
+    try{
+        const {nama_kategori, deskripsi} = req.body;
+        if(!nama_kategori){
+            return res.status(400).json({
+                pesan : "nama wajib diisi"
+            });
+        }
+        const result= await pool.query(`INSERT INTO kategori (nama_kategori, deskripsi) VALUES ($1, $2) RETURNING*`[nama_kategori, deskripsi]);
+        res.status(201).json({
+            pesan : "berhasil ditambahkan",
+            data : result.rows[0]
+        });
+    }catch(err){
+        console.error("terjadi kesalhan sata menambahkan data", err.message);
+        res.status(500).json({
+            pesan : "terjadi kesalahan pada server"
         });
     }
 });
