@@ -41,7 +41,7 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
                 pesan : "nama wajib diisi"
             });
         }
-        const result= await pool.query(`INSERT INTO kategori (nama_kategori, deskripsi) VALUES ($1, $2) RETURNING*`[nama_kategori, deskripsi]);
+        const result= await pool.query(`INSERT INTO kategori (nama_kategori, deskripsi) VALUES ($1, $2) RETURNING*`, [nama_kategori, deskripsi]);
         res.status(201).json({
             pesan : "berhasil ditambahkan",
             data : result.rows[0]
