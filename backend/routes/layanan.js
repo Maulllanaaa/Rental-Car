@@ -90,7 +90,7 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
                 pesan : "data tidak ditemukan"
             });
         }
-        res.status(200).jsom({
+        res.status(200).json({
             pesan : "data berhasil dihapus",
             data : result.rows[0]
         })
