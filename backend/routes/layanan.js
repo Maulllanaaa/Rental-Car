@@ -33,7 +33,7 @@ router.get("/:id", async(req, res)=>{
     }
 });
 
-routrer.post("/", verifikasiAdmin, async(req, res)=>{
+router.post("/", verifikasiAdmin, async(req, res)=>{
     try{
         const {nama_layanan, deskripsi}= req.body;
         if(!nama_layanan){
