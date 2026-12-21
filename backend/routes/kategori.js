@@ -63,7 +63,7 @@ router.put("/:id", verifikasiAdmin, async(req, res)=>{
                 pesan : "wajib diisi"
             });
         }
-        const result = await pool.query(`UPDATE kategori SET nama_kategori = $1 deskripsi = $2 WHERE id_kategori = $3 RETURNING*`, [nama_kategori, deskripsi, id]);
+        const result = await pool.query(`UPDATE kategori SET nama_kategori = $1, deskripsi = $2 WHERE id_kategori = $3 RETURNING*`, [nama_kategori, deskripsi, id]);
         if(result.rows.length === 0 ){
             return res.status(404).json({
                 pesan : "data tidak ditemukan"
