@@ -54,4 +54,31 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
     }
 });
 
+router.put("/:id", verifikasiAdmin, async(req, res)=>{
+    try{
+        const{id}= req.params;
+        const{nama_kategori, deskripsi} = req.body;
+        if(!nama_kategori){
+            return res.status(400).json({
+                pesan : "wajib diisi"
+            });
+        }
+        const result = await pool.query(`UPDATE kategori SET nama_kategori = $1 deskripsi = $2 WHERE id_kategori = $3 RETURNING*`, [nama_kategori, deskripsi, id]);
+        if(result.rows.length === 0 ){
+            return res.status(404).json({
+                pesan : "data tidak ditemukan"
+            });
+        }
+        res.status(200).json({
+            pesan : "data berhasil diuabah",
+            data : result.rows[0]
+        });
+    }catch(err){
+        console.error("terjadi kesalhan saat mengubah data", err.message);
+        res.status(500).json({
+            pesan : "terjadi kesalahan pada server"
+        });
+    }
+});
+
 module.exports = router;
