@@ -33,4 +33,25 @@ router.get("/:id", async(req, res)=>{
     }
 });
 
+routrer.post("/", verifikasiAdmin, async(req, res)=>{
+    try{
+        const {nama_layanan, deskripsi}= req.body;
+        if(!nama_layanan){
+            return res.status(400).json({
+                pesan : "nama layanan wajib diisi"
+            });
+        }
+        const result = await pool.query(`INSERT INTO layanan (nama_layanan, deskripsi) VALUES ($1, $2) RETURNING*`, [nama_layanan, deskripsi]);
+        res.status(201).json({
+            pesan : "data berhasil ditambahkan",
+            data : result.rows[0]
+        });
+    }catch(err){
+        console.error("terjadi kesalahan saat menambahkan data", err.message);
+        res.status(500).json({
+            pesan : "terjadi kesalahan saat pada server"
+        });
+    }
+});
+
 module.exports = router;
