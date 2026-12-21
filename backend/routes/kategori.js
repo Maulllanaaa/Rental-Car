@@ -19,7 +19,7 @@ router.get("/:id", async(req, res)=>{
     try{
         const{id}=req.params;
         const result = await pool.query("SELECT * FROM kategori WHERE id_kategori = $1",[id]);
-        if(result.rows.length === o){
+        if(result.rows.length === 0){
             return res.status(404).json({
                 pesan : "kategori tidak ditemukan"
             });
