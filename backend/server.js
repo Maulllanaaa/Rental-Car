@@ -33,6 +33,10 @@ app.use("/api/layanan", layananRoutes);
 const kendaraanFasilitasRoutes = require("./routes/kendaraan_fasilitas");
 app.use("/api/kendaraan-fasilitas", kendaraanFasilitasRoutes);
 
+// rute
+const ruteRoutes = require("./routes/rute");
+app.use("/api/rute", ruteRoutes);
+
 const PORT = 5000;
 app.listen(PORT, () => {
     console.log(`Server berhasil berjalan di http://localhost:${PORT}`);
