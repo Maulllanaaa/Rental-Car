@@ -10,7 +10,7 @@ router.get("/", async(req, res)=>{
             FROM kendaraan_fasilitas kf JOIN kendaraan k ON kf.id_kendaraan = k.id_kendaraan JOIN fasilitas f
             ON kf.id_fasilitas = f.id_fasilitas ORDER BY kf.id_kendaraan_fasilitas
             `)
-            res.status(200),json(result.rows);
+            res.status(200).json(result.rows);
     }catch(err){
         console.error("terjadi keslahan saat mengambil data", err.message);
         res.status(500).json({
@@ -92,7 +92,7 @@ router.put("/:id", verifikasiAdmin, async(req, res)=>{
 router.delete("/:id", verifikasiAdmin, async(req, res)=>{
     try{
         const { id } = req.params;
-        const result = await pool.query(`DELETE FROM kendaraan_fasilitas WHERE id_kendaraan_fasilitas = $1RETURNING *`,
+        const result = await pool.query(`DELETE FROM kendaraan_fasilitas WHERE id_kendaraan_fasilitas = $1 RETURNING *`,
             [id]);
         if(result.rows.length === 0){
             return res.status(404).json({
