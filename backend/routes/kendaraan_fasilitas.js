@@ -107,8 +107,8 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
         console.error("terjadi kesalahan saat menghapus data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalhan pada server"
-        })
+        });
     }
-})
+});
 
 module.exports = router;
