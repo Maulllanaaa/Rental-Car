@@ -26,15 +26,40 @@ router.post("/daftar", async(req, res)=> {
             });
         }
 
+        const ktpBersih = nomor_ktp.trim();
+        if (!/^\d{16}$/.test(ktpBersih)) {
+            return res.status(400).json({
+                pesan : "Nomor KTP harus terdiri dari 16 angka"
+            });
+        }
+
+        const waBersih = nomor_whatsapp.replace(/\D/g, "").replace(/^62/, "0");
+        if (!/^08\d{8,13}$/.test(waBersih)) {
+            return res.status(400).json({
+                pesan : "Nomor WhatsApp tidak valid (contoh: 081234567890)"
+            });
+        }
+
+        const emailBersih = email?.trim() || null;
+        if (emailBersih && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailBersih)) {
+            return res.status(400).json({
+                pesan : "Format email tidak valid"
+            });
+        }
+
         const result = await pool.query(
             `INSERT INTO pelanggan (nama_pelanggan, nomor_ktp, nomor_whatsapp, email)
             VALUES ($1, $2, $3, $4)
+            ON CONFLICT (nomor_ktp) DO UPDATE SET
+                nama_pelanggan = EXCLUDED.nama_pelanggan,
+                nomor_whatsapp = EXCLUDED.nomor_whatsapp,
+                email = COALESCE(EXCLUDED.email, pelanggan.email)
             RETURNING id_pelanggan, nama_pelanggan`,
             [
                 nama_pelanggan.trim(),
-                nomor_ktp.trim(),
-                nomor_whatsapp.trim(),
-                email?.trim() || null
+                ktpBersih,
+                waBersih,
+                emailBersih
             ]);
 
         res.status(201).json({
