@@ -64,7 +64,7 @@ router.post("/", async(req, res)=> {
 router.put("/:id", verifikasiAdmin, async(req, res)=> {
     try {
         const {id}= req.params;
-        const {metode_pembayaran, jumlah_bayar, bukti_pembayaran, status_pembayaran, id_admin} =req.body;
+        const {metode_pembayaran, jumlah_bayar, bukti_pembayaran, status_pembayaran} =req.body;
         if (!metode_pembayaran || jumlah_bayar === undefined || !status_pembayaran){
             return res.status(400).json({
                 pesan : "Data wajib harus diisi"
@@ -77,7 +77,7 @@ router.put("/:id", verifikasiAdmin, async(req, res)=> {
                 jumlah_bayar,
                 bukti_pembayaran || null,
                 status_pembayaran,
-                id_admin || null,
+                req.admin.id_admin,
                 id
             ]);
         if (result.rows.length === 0) {

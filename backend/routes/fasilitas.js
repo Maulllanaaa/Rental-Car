@@ -18,12 +18,13 @@ router.get("/", async(req, res)=>{
 router.get("/:id", async(req, res)=>{
     try{
         const{id} = req.params;
-        const result = await pool.query("SELECT * FROM kendaraan WHERE id_kendaraan = $1", [id]);
+        const result = await pool.query("SELECT * FROM fasilitas WHERE id_fasilitas = $1", [id]);
         if(result.rows.length === 0){
             return res.status(404).json({
                 pesan : "fasilitas tidak ditemukan"
-            });
+       });     
         }
+        res.status(200).json(result.rows[0]);    
     }catch(err){
         console.error("terjadi kesalah saat mengambil data", err.message);
         res.status(500).json({
@@ -93,7 +94,7 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
             pesan : "data berhsil dihapus"
         });
     }catch(err){
-        console.error("terjadi kesalahan saat hapus data", err.mesaage);
+        console.error("terjadi kesalahan saat hapus data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalahan pada server"
         });

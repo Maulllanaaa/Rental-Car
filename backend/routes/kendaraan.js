@@ -17,7 +17,12 @@ router.get("/:id", async(req, res)=>{
     try{
         const { id } = req.params;
         const result = await pool.query("SELECT * FROM kendaraan WHERE id_kendaraan = $1",[id]);
-        res.json(result.rows);
+        if(result.rows.length === 0){
+            return res.status(404).json({
+                pesan : "kendaraan tidak ditemukan"
+            });
+        }
+        res.json(result.rows[0]);
     }catch(err){
         console.log(err.message);
         res.status(500).json({error:"Terjadi kesalahan pada server"})
@@ -123,12 +128,12 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
         const {id} = req.params;
         const result= await pool.query(`DELETE FROM kendaraan WHERE id_kendaraan = $1 RETURNING*`,[id]);
         if(result.rows.length === 0){
-            return res.satatus(404).json({
+            return res.status(404).json({
                 pesan : "kendaran tidak ditemukan"
             });
         }
         res.status(200).json({
-            pesan: "lendaraan berhasil ditemukan",
+            pesan: "kendaraan berhasil dihapus",
             data: result.rows[0]
         });
     }catch(err){

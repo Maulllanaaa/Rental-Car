@@ -39,7 +39,7 @@ router.post("/login", async (req, res)=>{
             }
         );
         res.json({
-            pesan : "loagin berhasil",
+            pesan : "login berhasil",
             token : token,
             admin : {
                 id_admin : admin.id_admin,

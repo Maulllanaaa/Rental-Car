@@ -86,7 +86,7 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
         const {id}= req.params;
         const result = await pool.query("DELETE FROM layanan WHERE id_layanan = $1 RETURNING *",[id]);
         if(result.rows.length === 0 ){
-            res.status(404).json({
+            return res.status(404).json({
                 pesan : "data tidak ditemukan"
             });
         }

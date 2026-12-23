@@ -86,7 +86,7 @@ router.put("/:id", verifikasiAdmin, async(req, res)=> {
 router.delete("/:id", verifikasiAdmin, async(req, res)=> {
     try {
         const {id}= req.params;
-        const result = await pool.query(`DELETE FROM pemesanan_kursiWHERE id_pemesanan_kursi = $1 RETURNING *`, [id]); 
+        const result = await pool.query(`DELETE FROM pemesanan_kursi WHERE id_pemesanan_kursi = $1 RETURNING *`, [id]); 
         if (result.rows.length === 0) {
             return res.status(404).json({
                 pesan : "Data pemesanan kursi tidak ditemukan"
