@@ -70,6 +70,7 @@ Rental Car/
 ### 1. Fitur yang Sudah Ada
 
 **Backend API (Selesai — Siap Diuji)**
+
 - Autentikasi login administrator (`POST /api/auth/login`) menggunakan JWT dan middleware `verifikasiAdmin`.
 - Rate limiting (`express-rate-limit`) pada login admin dan endpoint publik transaksi (`checkout`, `cek`, `pelanggan/daftar`, `pembayaran`).
 - CRUD master data (dilindungi JWT untuk operasi ubah/hapus):
@@ -78,7 +79,7 @@ Rental Car/
   - Rute (`/api/rute`) dan Kursi Kendaraan (`/api/kursi-kendaraan`).
   - Jadwal (`/api/jadwal`) — mendukung filter `?id_kendaraan=&tanggal=&id_rute=&id_layanan=&status=` serta endpoint publik ketersediaan kursi per jadwal (`GET /api/jadwal/:id/kursi`, tanpa membocorkan `id_pemesanan`).
 - Pemesanan tanpa login:
-  - `POST /api/pemesanan/checkout` — validasi KTP (16 digit), nomor WhatsApp, & email; hook verifikasi CAPTCHA (Cloudflare Turnstile / Google reCAPTCHA); transaksi PostgreSQL (`BEGIN/COMMIT/ROLLBACK`); lock jadwal `FOR UPDATE`; pencegahan *double booking* kursi (bus) maupun jadwal (mobil); hitung ulang `total_harga` di server; `ON CONFLICT (nomor_ktp)` agar pelanggan lama dapat memesan ulang; dan pembuatan `kode_pemesanan` unik (`BK-YYYYMMDD-XXXXXX`).
+  - `POST /api/pemesanan/checkout` — validasi KTP (16 digit), nomor WhatsApp, & email; hook verifikasi CAPTCHA (Cloudflare Turnstile / Google reCAPTCHA); transaksi PostgreSQL (`BEGIN/COMMIT/ROLLBACK`); lock jadwal `FOR UPDATE`; pencegahan _double booking_ kursi (bus) maupun jadwal (mobil); hitung ulang `total_harga` di server; `ON CONFLICT (nomor_ktp)` agar pelanggan lama dapat memesan ulang; dan pembuatan `kode_pemesanan` unik (`BK-YYYYMMDD-XXXXXX`).
   - `POST /api/pemesanan/cek` — cek status pemesanan & pembayaran menggunakan kode booking + verifikasi nomor WhatsApp/KTP (nomor KTP disensor pada response publik).
   - Operasional admin: `GET /api/pemesanan`, `GET /api/pemesanan/:id/detail`, dan `PATCH /api/pemesanan/:id/status` (terima/tolak/selesai/batal; kursi otomatis dilepas jika ditolak/dibatalkan).
 - Pembayaran:
@@ -92,6 +93,7 @@ Rental Car/
 - Dokumentasi skema database (`backend/database.sql`) dan data awal (`backend/seed.js`).
 
 **Frontend Customer (Tahap Awal)**
+
 - Halaman beranda dan daftar kendaraan (`index.html`).
 - Halaman detail kendaraan (`detail.html`).
 - Formulir data pelanggan & informasi perjalanan (`booking.html`).
@@ -115,22 +117,26 @@ Rental Car/
 ## Cara Menjalankan Project
 
 ### Prasyarat
+
 - **Node.js** (disarankan v18+) dan **npm**
 - **PostgreSQL** yang sudah berjalan
 
 ### 1. Clone Repository
+
 ```bash
 git clone <URL_REPOSITORY_KAMU>
 cd "Rental Car"
 ```
 
 ### 2. Konfigurasi Database & Backend
+
 ```bash
 cd backend
 npm install
 ```
 
 Salin file `backend/.env.example` menjadi `backend/.env`, lalu isi sesuai konfigurasi lokal kamu (file `.env` **tidak boleh** di-commit ke Git):
+
 ```env
 DB_USER=postgres
 DB_PASSWORD=password_kamu
@@ -147,15 +153,18 @@ JWT_EXPIRES_IN=1d
 ```
 
 Buat struktur tabel (jika database masih kosong) menggunakan `backend/database.sql`, lalu isi data awal dengan seeder:
+
 ```bash
 npm run seed
 ```
 
 Akun admin demo yang dibuat oleh `seed.js` (hanya untuk pengembangan lokal — segera ganti sebelum dipakai di luar lokal):
+
 - **Email:** `admin@rental.test`
 - **Password:** `admin123`
 
 Jalankan server backend:
+
 ```bash
 # Mode development (dengan nodemon)
 npm run dev
@@ -167,9 +176,11 @@ npm start
 Jika berhasil, server berjalan di `http://localhost:5000` (cek: `GET http://localhost:5000/`).
 
 ### 3. Jalankan Frontend
+
 Frontend menggunakan HTML, CSS, dan JavaScript statis yang terhubung ke `http://localhost:5000/api`.
 
 Buka folder `frontend/` menggunakan **VS Code Live Server**:
+
 - Klik kanan `frontend/index.html` → **Open with Live Server**.
 
 ---
@@ -178,10 +189,9 @@ Buka folder `frontend/` menggunakan **VS Code Live Server**:
 
 Sesuai ketentuan tugas 5.7, berikut tools AI yang digunakan selama pengembangan project ini:
 
-| Tool AI | Peran / Pemanfaatan |
-|---|---|
-| **Google Antigravity** (AI coding assistant) | Review kode terhadap spesifikasi tugas, identifikasi dan perbaikan bug, perancangan struktur folder frontend, penyelesaian endpoint backend (checkout transaksi, cek pesanan, upload `multer`, rate limiting, dashboard, laporan, template WhatsApp), pembuatan `database.sql`, `seed.js`, `.env.example`, dan pembaruan `README.md`. |
-| *(Tambahkan tool AI lain jika kamu menggunakannya, misalnya ChatGPT / GitHub Copilot / Claude / dll.)* | *(Jelaskan singkat penggunaannya.)* |
+| Tool AI                                      | Peran / Pemanfaatan                                                                                                                                   |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Google Antigravity** (AI coding assistant) | Review kode terhadap spesifikasi tugas, identifikasi dan perbaikan bug, perancangan struktur folder frontend, membantu penyelesaian endpoint backend. |
 
 ---
 
