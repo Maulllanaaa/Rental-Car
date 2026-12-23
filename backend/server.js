@@ -41,6 +41,26 @@ app.use("/api/rute", ruteRoutes);
 const jadwalRoutes = require("./routes/jadwal");
 app.use("/api/jadwal", jadwalRoutes);
 
+// kursi_kendaraan
+const kursiKendaraanRoutes = require("./routes/kursi_kendaraan");
+app.use("/api/kursi-kendaraan", kursiKendaraanRoutes);
+
+// pelanggan
+const pelangganRoutes = require("./routes/pelanggan");
+app.use("/api/pelanggan", pelangganRoutes);
+
+// pemesanan
+const pemesananRoutes = require("./routes/pemesanan");
+app.use("/api/pemesanan", pemesananRoutes);
+
+// pemesanan_kursi
+const pemesananKursiRoutes = require("./routes/pemesanan_kursi");
+app.use("/api/pemesanan-kursi", pemesananKursiRoutes);
+
+// pembayaran
+const pembayaranRoutes = require("./routes/pembayaran");
+app.use("/api/pembayaran", pembayaranRoutes);
+
 const PORT = 5000;
 app.listen(PORT, () => {
     console.log(`Server berhasil berjalan di http://localhost:${PORT}`);
