@@ -33,7 +33,7 @@ router.get("/:id", async (req, res)=> {
     }
 });
 
-router,post("/", verifikasiAdmin, async (req, res)=> {
+router.post("/", verifikasiAdmin, async (req, res)=> {
     try {
         const {id_kendaraan, id_layanan, id_rute, waktu_berangkat, waktu_kembali, harga, status} =req.body;
         if (
@@ -87,7 +87,7 @@ router.put("/:id", verifikasiAdmin, async (req, res)=> {
                 pesan: "Kendaraan, layanan, waktu berangkat, dan harga wajib diisi"
             });
         }
-        const result = await pool.query(`UPDATE jadwal SET id_kendaraan = $1, id_layanan = $2, id_rute = $3, waktu_berangkat = $4, waktu_kembali = $5, harga = $6, status = $7 WHERE id_jadwal = $8RETURNING *`,
+        const result = await pool.query(`UPDATE jadwal SET id_kendaraan = $1, id_layanan = $2, id_rute = $3, waktu_berangkat = $4, waktu_kembali = $5, harga = $6, status = $7 WHERE id_jadwal = $8 RETURNING *`,
             [
                 id_kendaraan,
                 id_layanan,
