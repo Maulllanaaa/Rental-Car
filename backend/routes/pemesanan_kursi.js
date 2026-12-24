@@ -3,7 +3,7 @@ const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
 
-router.get("/", async(req, res)=> {
+router.get("/", verifikasiAdmin, async(req, res)=> {
     try {
         const result = await pool.query("SELECT * FROM pemesanan_kursi ORDER BY id_pemesanan_kursi ASC");
         res.status(200).json(result.rows);
@@ -15,7 +15,7 @@ router.get("/", async(req, res)=> {
     }
 });
 
-router.get("/:id", async(req, res)=> {
+router.get("/:id", verifikasiAdmin, async(req, res)=> {
     try {
         const {id}= req.params;
         const result = await pool.query("SELECT * FROM pemesanan_kursi WHERE id_pemesanan_kursi = $1", [id]);
