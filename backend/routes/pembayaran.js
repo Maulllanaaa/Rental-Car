@@ -157,7 +157,14 @@ router.post("/", uploadGambar.single("bukti_pembayaran"), async (req, res) => {
             });
         }
 
-        // Gunakan total harga resmi dari database agar nominal tidak bisa dimanipulasi
+        if (pemesanan.status_pembayaran === "menunggu_verifikasi") {
+            await client.query("ROLLBACK");
+            hapusFileJikaAda(req.file);
+            return res.status(409).json({
+                pesan: "Pembayaran sudah dikirim dan sedang menunggu verifikasi"
+            });
+        }
+
         const nominalBayar = Number(pemesanan.total_harga);
         if (jumlah_bayar !== undefined && jumlah_bayar !== "" && Number(jumlah_bayar) !== nominalBayar) {
             await client.query("ROLLBACK");
