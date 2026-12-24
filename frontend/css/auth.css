@@ -1,0 +1,38 @@
+body {
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at top right, rgba(13, 110, 253, 0.22), transparent 38%),
+        linear-gradient(135deg, #eef5ff 0%, #f8fafc 55%, #e8f1ff 100%);
+}
+
+.auth-page {
+    min-height: 100vh;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 430px;
+    border: 0;
+    border-radius: 18px;
+}
+
+.auth-icon {
+    width: 72px;
+    height: 72px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 18px;
+    background: #0d6efd;
+    color: #fff;
+    font-size: 34px;
+    box-shadow: 0 12px 28px rgba(13, 110, 253, 0.28);
+}
+
+.auth-card .form-control {
+    min-height: 48px;
+}
+
+.auth-card .btn {
+    min-height: 48px;
+}
