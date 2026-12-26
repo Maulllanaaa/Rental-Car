@@ -440,23 +440,47 @@ router.get("/:id", verifikasiAdmin, async (req, res) => {
 });
 
 router.delete("/:id", verifikasiAdmin, async (req, res) => {
+    const client = await pool.connect();
     try {
         const { id } = req.params;
-        const result = await pool.query(`DELETE FROM pemesanan WHERE id_pemesanan = $1 RETURNING *`, [id]);
-        if (result.rows.length === 0) {
+        await client.query("BEGIN");
+
+        const dataPemesanan = await client.query(
+            "SELECT id_pemesanan FROM pemesanan WHERE id_pemesanan = $1 FOR UPDATE",
+            [id]
+        );
+        if (dataPemesanan.rows.length === 0) {
+            await client.query("ROLLBACK");
             return res.status(404).json({
                 pesan: "Pemesanan tidak ditemukan"
             });
         }
+
+        await client.query("DELETE FROM pembayaran WHERE id_pemesanan = $1", [id]);
+        const result = await client.query(
+            "DELETE FROM pemesanan WHERE id_pemesanan = $1 RETURNING *",
+            [id]
+        );
+        if (result.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({
+                pesan: "Pemesanan tidak ditemukan"
+            });
+        }
+        await client.query("COMMIT");
+
         res.status(200).json({
             pesan: "Pemesanan berhasil dihapus",
             data: result.rows[0]
         });
     } catch (err) {
+        await client.query("ROLLBACK");
         console.error("Gagal menghapus pemesanan:", err.message);
         res.status(500).json({
             pesan: "Terjadi kesalahan pada server"
         });
+    } finally {
+        client.release();
     }
 });
 

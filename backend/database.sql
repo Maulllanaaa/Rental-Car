@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS pemesanan_kursi (
 
 CREATE TABLE IF NOT EXISTS pembayaran (
     id_pembayaran SERIAL PRIMARY KEY,
-    id_pemesanan INTEGER NOT NULL REFERENCES pemesanan(id_pemesanan),
+    id_pemesanan INTEGER NOT NULL REFERENCES pemesanan(id_pemesanan) ON DELETE CASCADE,
     metode_pembayaran VARCHAR NOT NULL,
     jumlah_bayar BIGINT NOT NULL CHECK (jumlah_bayar >= 0),
     bukti_pembayaran VARCHAR,

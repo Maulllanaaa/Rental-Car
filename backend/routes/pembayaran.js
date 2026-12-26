@@ -20,6 +20,21 @@ function hapusFileJikaAda(file) {
     }
 }
 
+function hapusBuktiByNama(namaFile) {
+    if (!namaFile) return;
+    const pathBukti = path.join(folderBukti, path.basename(namaFile));
+    if (fs.existsSync(pathBukti)) {
+        fs.unlinkSync(pathBukti);
+    }
+}
+
+function statusPemesananDariPembayaran(statusPembayaran) {
+    if (!statusPembayaran) return "belum_bayar";
+    if (statusPembayaran === "menunggu") return "menunggu_verifikasi";
+    if (statusPembayaran === "terverifikasi") return "lunas";
+    return "ditolak";
+}
+
 router.get("/", verifikasiAdmin, async (req, res) => {
     try {
         const result = await pool.query(`
@@ -323,23 +338,69 @@ router.put("/:id", verifikasiAdmin, async (req, res) => {
 });
 
 router.delete("/:id", verifikasiAdmin, async (req, res) => {
+    const client = await pool.connect();
     try {
         const { id } = req.params;
-        const result = await pool.query(`DELETE FROM pembayaran WHERE id_pembayaran = $1 RETURNING *`, [id]);
-        if (result.rows.length === 0) {
+        await client.query("BEGIN");
+
+        const dataPembayaran = await client.query(
+            `SELECT id_pembayaran, id_pemesanan, bukti_pembayaran
+            FROM pembayaran
+            WHERE id_pembayaran = $1
+            FOR UPDATE`,
+            [id]
+        );
+        if (dataPembayaran.rows.length === 0) {
+            await client.query("ROLLBACK");
             return res.status(404).json({
                 pesan: "Pembayaran tidak ditemukan"
             });
         }
+
+        const pembayaran = dataPembayaran.rows[0];
+        await client.query(
+            "SELECT id_pemesanan FROM pemesanan WHERE id_pemesanan = $1 FOR UPDATE",
+            [pembayaran.id_pemesanan]
+        );
+        const result = await client.query(
+            "DELETE FROM pembayaran WHERE id_pembayaran = $1 RETURNING *",
+            [id]
+        );
+        const pembayaranTersisa = await client.query(
+            `SELECT status_pembayaran
+            FROM pembayaran
+            WHERE id_pemesanan = $1
+            ORDER BY dibuat_pada DESC, id_pembayaran DESC
+            LIMIT 1`,
+            [pembayaran.id_pemesanan]
+        );
+        const statusPemesanan = statusPemesananDariPembayaran(
+            pembayaranTersisa.rows[0]?.status_pembayaran
+        );
+        await client.query(
+            "UPDATE pemesanan SET status_pembayaran = $1 WHERE id_pemesanan = $2",
+            [statusPemesanan, pembayaran.id_pemesanan]
+        );
+
+        await client.query("COMMIT");
+        try {
+            hapusBuktiByNama(pembayaran.bukti_pembayaran);
+        } catch (errorFile) {
+            console.error("Gagal menghapus bukti pembayaran:", errorFile.message);
+        }
+
         res.status(200).json({
             pesan: "Pembayaran berhasil dihapus",
             data: result.rows[0]
         });
     } catch (err) {
+        await client.query("ROLLBACK");
         console.error("Gagal menghapus pembayaran:", err.message);
         res.status(500).json({
             pesan: "Terjadi kesalahan pada server"
         });
+    } finally {
+        client.release();
     }
 });
 
