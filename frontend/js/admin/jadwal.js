@@ -21,7 +21,12 @@ async function muatDropdown(){
     const kendaraan = await resKendaraan.json();
     const layanan = await resLayanan.json();
     const rute = await resRute.json();
-    document.getElementById("id_kendaraan").innerHTML = kendaraan.map((k)=> `<option value="${k.id_kendaraan}">${escapeHTML(k.nama_kendaraan)} (${escapeHTML(k.nomor_polisi)})</option>`).join("");
+    const daftarBus = kendaraan.filter(
+        (k) => String(k.nama_kategori || "").toLowerCase() === "bus"
+    );
+    document.getElementById("id_kendaraan").innerHTML = daftarBus
+        .map((k) => `<option value="${k.id_kendaraan}">${escapeHTML(k.nama_kendaraan)} (${escapeHTML(k.nomor_polisi)})</option>`)
+        .join("");
     document.getElementById("id_layanan").innerHTML = layanan.map((l)=> `<option value="${l.id_layanan}">${escapeHTML(l.nama_layanan)}</option>`).join("");
     document.getElementById("id_rute").innerHTML = `<option value="">Tanpa rute khusus</option>` + rute.map((r)=> `<option value="${r.id_rute}">${escapeHTML(r.asal)} → ${escapeHTML(r.tujuan)}</option>`).join("");
 }
