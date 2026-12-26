@@ -22,6 +22,10 @@ function hitungHariSewa(tanggalMulai, tanggalKembali) {
     return Math.max(1, Math.ceil((kembali - mulai) / 86400000));
 }
 
+function tanggalHariIniWib() {
+    return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 async function verifikasiCaptcha(token) {
     const secret = process.env.CAPTCHA_SECRET_KEY;
     if (!secret) {
@@ -63,5 +67,6 @@ module.exports = {
     validasiEmail,
     buatKodePemesanan,
     hitungHariSewa,
+    tanggalHariIniWib,
     verifikasiCaptcha
 };

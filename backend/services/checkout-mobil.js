@@ -1,5 +1,5 @@
 const {BIAYA_SOPIR_PER_HARI} = require("../rental-config");
-const {hitungHariSewa} = require("../utils/pemesanan");
+const {hitungHariSewa, tanggalHariIniWib} = require("../utils/pemesanan");
 
 function buatError(status, pesan) {
     const error = new Error(pesan);
@@ -16,6 +16,9 @@ async function checkoutMobil(client, data) {
     const jumlahHari = hitungHariSewa(data.tanggal_mulai, data.tanggal_kembali);
     if (!jumlahHari) {
         throw buatError(400, "Tanggal kembali tidak boleh sebelum tanggal mulai sewa");
+    }
+    if (data.tanggal_mulai < tanggalHariIniWib()) {
+        throw buatError(400, "Tanggal mulai sewa tidak boleh sudah lewat");
     }
 
     const hasilKendaraan = await client.query(

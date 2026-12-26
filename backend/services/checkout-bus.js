@@ -32,6 +32,9 @@ async function checkoutBus(client, data) {
     if (jadwal.status_kendaraan !== "tersedia") {
         throw buatError(409, "Kendaraan sedang tidak tersedia");
     }
+    if (new Date(jadwal.waktu_berangkat).getTime() <= Date.now()) {
+        throw buatError(409, "Jadwal bus sudah berangkat");
+    }
 
     if (!Array.isArray(data.kursi) || data.kursi.length === 0) {
         throw buatError(400, "Silakan pilih minimal 1 kursi bus");
