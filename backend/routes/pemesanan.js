@@ -363,7 +363,10 @@ router.patch("/:id/status", verifikasiAdmin, async (req, res) => {
         await client.query("BEGIN");
 
         const cekLama = await client.query(
-            "SELECT status_pemesanan FROM pemesanan WHERE id_pemesanan = $1 FOR UPDATE",
+            `SELECT status_pemesanan, status_pembayaran
+            FROM pemesanan
+            WHERE id_pemesanan = $1
+            FOR UPDATE`,
             [id]
         );
 
@@ -386,6 +389,16 @@ router.patch("/:id/status", verifikasiAdmin, async (req, res) => {
             await client.query("ROLLBACK");
             return res.status(409).json({
                 pesan: `Status pemesanan tidak dapat diubah dari ${statusSekarang} ke ${status_pemesanan}`
+            });
+        }
+
+        if (
+            ["dikonfirmasi", "selesai"].includes(status_pemesanan) &&
+            cekLama.rows[0].status_pembayaran !== "lunas"
+        ) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({
+                pesan: `Pemesanan tidak dapat ${status_pemesanan === "dikonfirmasi" ? "dikonfirmasi" : "diselesaikan"} karena pembayaran belum lunas`
             });
         }
 
