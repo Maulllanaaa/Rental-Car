@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
+const {BIAYA_SOPIR_PER_HARI} = require("../rental-config");
 
 function normalisasiNomorWa(nomor) {
     let hasil = String(nomor || "").replace(/\D/g, "");
@@ -23,6 +24,15 @@ function buatKodePemesanan() {
     const tanggal = String(sekarang.getDate()).padStart(2, "0");
     const acak = crypto.randomBytes(3).toString("hex").toUpperCase();
     return `BK-${tahun}${bulan}${tanggal}-${acak}`;
+}
+
+function hitungHariSewa(tanggalMulai, tanggalKembali) {
+    const mulai = new Date(`${tanggalMulai}T00:00:00Z`);
+    const kembali = new Date(`${tanggalKembali}T00:00:00Z`);
+    if (Number.isNaN(mulai.getTime()) || Number.isNaN(kembali.getTime()) || kembali < mulai) {
+        return null;
+    }
+    return Math.max(1, Math.ceil((kembali - mulai) / 86400000));
 }
 
 async function verifikasiCaptcha(token) {
@@ -67,119 +77,106 @@ router.post("/checkout", async (req, res) => {
     try {
         const {
             id_jadwal,
+            id_kendaraan,
             nama_pelanggan,
             nomor_ktp,
             nomor_whatsapp,
             email,
             lokasi_penjemputan,
+            lokasi_pengembalian,
             tujuan,
+            tanggal_mulai,
+            tanggal_kembali,
+            jenis_sewa,
             kursi,
             captcha_token
         } = req.body;
 
         const hasilCaptcha = await verifikasiCaptcha(captcha_token);
         if (!hasilCaptcha.ok) {
-            return res.status(hasilCaptcha.status).json({
-                pesan: hasilCaptcha.pesan
-            });
+            return res.status(hasilCaptcha.status).json({pesan: hasilCaptcha.pesan});
         }
 
         if (
-            !id_jadwal ||
+            (!id_jadwal && !id_kendaraan) ||
             !nama_pelanggan?.trim() ||
             !nomor_ktp?.trim() ||
             !nomor_whatsapp?.trim() ||
             !lokasi_penjemputan?.trim() ||
+            !lokasi_pengembalian?.trim() ||
             !tujuan?.trim()
         ) {
-            return res.status(400).json({
-                pesan: "Semua data wajib pemesanan harus diisi"
-            });
+            return res.status(400).json({pesan: "Semua data wajib pemesanan harus diisi"});
         }
 
         const ktpBersih = nomor_ktp.trim();
         if (!/^\d{16}$/.test(ktpBersih)) {
-            return res.status(400).json({
-                pesan: "Nomor KTP harus terdiri dari 16 angka"
-            });
+            return res.status(400).json({pesan: "Nomor KTP harus terdiri dari 16 angka"});
         }
 
         const waBersih = normalisasiNomorWa(nomor_whatsapp);
         if (!/^08\d{8,13}$/.test(waBersih)) {
-            return res.status(400).json({
-                pesan: "Nomor WhatsApp tidak valid (contoh: 081234567890)"
-            });
+            return res.status(400).json({pesan: "Nomor WhatsApp tidak valid (contoh: 081234567890)"});
         }
 
         const emailBersih = email?.trim() || null;
         if (emailBersih && !validasiEmail(emailBersih)) {
-            return res.status(400).json({
-                pesan: "Format email tidak valid"
-            });
+            return res.status(400).json({pesan: "Format email tidak valid"});
         }
 
         await client.query("BEGIN");
 
-        const hasilJadwal = await client.query(
-            `SELECT
-                j.id_jadwal,
-                j.id_kendaraan,
-                j.waktu_berangkat,
-                j.waktu_kembali,
-                j.harga,
-                j.status AS status_jadwal,
-                k.nama_kendaraan,
-                k.status AS status_kendaraan,
-                kt.nama_kategori
-            FROM jadwal j
-            JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
-            JOIN kategori kt ON k.id_kategori = kt.id_kategori
-            WHERE j.id_jadwal = $1
-            FOR UPDATE OF j, k`,
-            [id_jadwal]
-        );
-
-        if (hasilJadwal.rows.length === 0) {
-            await client.query("ROLLBACK");
-            return res.status(404).json({
-                pesan: "Jadwal tidak ditemukan"
-            });
-        }
-
-        const jadwal = hasilJadwal.rows[0];
-        if (jadwal.status_jadwal !== "tersedia") {
-            await client.query("ROLLBACK");
-            return res.status(409).json({
-                pesan: "Jadwal ini sudah tidak tersedia"
-            });
-        }
-
-        if (jadwal.status_kendaraan !== "tersedia") {
-            await client.query("ROLLBACK");
-            return res.status(409).json({
-                pesan: "Kendaraan sedang tidak tersedia"
-            });
-        }
-
-        const adalahBus = String(jadwal.nama_kategori).toLowerCase() === "bus";
+        let jadwal = null;
+        let kendaraan = null;
+        let adalahBus = false;
+        let jumlahHari = 1;
+        let biayaSopir = 0;
+        let totalHarga = 0;
         let daftarIdKursi = [];
         let daftarNomorKursi = [];
-        let totalHarga = Number(jadwal.harga);
 
-        if (adalahBus) {
-            if (!Array.isArray(kursi) || kursi.length === 0) {
+        if (id_jadwal) {
+            const hasilJadwal = await client.query(
+                `SELECT j.id_jadwal, j.id_kendaraan, j.waktu_berangkat, j.waktu_kembali, j.harga,
+                    j.status AS status_jadwal, k.nama_kendaraan, k.status AS status_kendaraan,
+                    kt.nama_kategori
+                FROM jadwal j
+                JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
+                JOIN kategori kt ON k.id_kategori = kt.id_kategori
+                WHERE j.id_jadwal = $1
+                FOR UPDATE OF j, k`,
+                [id_jadwal]
+            );
+
+            if (hasilJadwal.rows.length === 0) {
                 await client.query("ROLLBACK");
-                return res.status(400).json({
-                    pesan: "Silakan pilih minimal 1 kursi bus"
-                });
+                return res.status(404).json({pesan: "Jadwal tidak ditemukan"});
             }
 
-            daftarIdKursi = [...new Set(kursi.map((id) => Number(id)))];
-            if (daftarIdKursi.some((id) => !Number.isInteger(id) || id <= 0)) {
+            jadwal = hasilJadwal.rows[0];
+            adalahBus = String(jadwal.nama_kategori).toLowerCase() === "bus";
+            if (!adalahBus) {
                 await client.query("ROLLBACK");
-                return res.status(400).json({
-                    pesan: "Data kursi yang dipilih tidak valid"
-                });
+                return res.status(400).json({pesan: "Mobil harus dipesan dengan tanggal sewa"});
+            }
+            if (jadwal.status_jadwal !== "tersedia") {
+                await client.query("ROLLBACK");
+                return res.status(409).json({pesan: "Jadwal ini sudah tidak tersedia"});
+            }
+            if (jadwal.status_kendaraan !== "tersedia") {
+                await client.query("ROLLBACK");
+                return res.status(409).json({pesan: "Kendaraan sedang tidak tersedia"});
+            }
+
+            if (!Array.isArray(kursi) || kursi.length === 0) {
+                await client.query("ROLLBACK");
+                return res.status(400).json({pesan: "Silakan pilih minimal 1 kursi bus"});
+            }
+
+            daftarIdKursi = [...new Set(kursi.map((item) => Number(item)))];
+            if (daftarIdKursi.some((item) => !Number.isInteger(item) || item <= 0)) {
+                await client.query("ROLLBACK");
+                return res.status(400).json({pesan: "Data kursi yang dipilih tidak valid"});
             }
 
             const cekKursiKendaraan = await client.query(
@@ -188,12 +185,9 @@ router.post("/checkout", async (req, res) => {
                 WHERE id_kendaraan = $1 AND id_kursi = ANY($2::int[])`,
                 [jadwal.id_kendaraan, daftarIdKursi]
             );
-
             if (cekKursiKendaraan.rows.length !== daftarIdKursi.length) {
                 await client.query("ROLLBACK");
-                return res.status(400).json({
-                    pesan: "Ada kursi yang tidak terdaftar pada kendaraan ini"
-                });
+                return res.status(400).json({pesan: "Ada kursi yang tidak terdaftar pada kendaraan ini"});
             }
 
             const cekKursiTerisi = await client.query(
@@ -203,36 +197,70 @@ router.post("/checkout", async (req, res) => {
                 WHERE pk.id_jadwal = $1 AND pk.id_kursi = ANY($2::int[])`,
                 [jadwal.id_jadwal, daftarIdKursi]
             );
-
             if (cekKursiTerisi.rows.length > 0) {
                 await client.query("ROLLBACK");
                 const nomorBentrok = cekKursiTerisi.rows.map((item) => item.nomor_kursi).join(", ");
-                return res.status(409).json({
-                    pesan: `Kursi ${nomorBentrok} sudah dipesan pelanggan lain`
-                });
+                return res.status(409).json({pesan: `Kursi ${nomorBentrok} sudah dipesan pelanggan lain`});
             }
 
             daftarNomorKursi = cekKursiKendaraan.rows.map((item) => item.nomor_kursi);
             totalHarga = Number(jadwal.harga) * daftarIdKursi.length;
         } else {
-            const cekDoubleBooking = await client.query(
+            if (!tanggal_mulai || !tanggal_kembali || !["dengan_sopir", "lepas_kunci"].includes(jenis_sewa)) {
+                await client.query("ROLLBACK");
+                return res.status(400).json({pesan: "Tanggal sewa dan jenis sewa wajib diisi"});
+            }
+
+            jumlahHari = hitungHariSewa(tanggal_mulai, tanggal_kembali);
+            if (!jumlahHari) {
+                await client.query("ROLLBACK");
+                return res.status(400).json({pesan: "Tanggal kembali tidak boleh sebelum tanggal mulai sewa"});
+            }
+
+            const hasilKendaraan = await client.query(
+                `SELECT k.id_kendaraan, k.nama_kendaraan, k.harga_per_hari, k.status AS status_kendaraan,
+                    kt.nama_kategori
+                FROM kendaraan k
+                JOIN kategori kt ON k.id_kategori = kt.id_kategori
+                WHERE k.id_kendaraan = $1
+                FOR UPDATE OF k`,
+                [id_kendaraan]
+            );
+            if (hasilKendaraan.rows.length === 0) {
+                await client.query("ROLLBACK");
+                return res.status(404).json({pesan: "Kendaraan tidak ditemukan"});
+            }
+
+            kendaraan = hasilKendaraan.rows[0];
+            if (String(kendaraan.nama_kategori).toLowerCase() !== "mobil") {
+                await client.query("ROLLBACK");
+                return res.status(400).json({pesan: "Kendaraan ini bukan mobil"});
+            }
+            if (kendaraan.status_kendaraan !== "tersedia") {
+                await client.query("ROLLBACK");
+                return res.status(409).json({pesan: "Kendaraan sedang tidak tersedia"});
+            }
+
+            const cekBentrok = await client.query(
                 `SELECT p.id_pemesanan
                 FROM pemesanan p
-                JOIN jadwal j2 ON p.id_jadwal = j2.id_jadwal
-                WHERE j2.id_kendaraan = $1
+                LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
+                WHERE COALESCE(p.id_kendaraan, j.id_kendaraan) = $1
                   AND p.status_pemesanan NOT IN ('ditolak', 'dibatalkan')
-                  AND j2.waktu_berangkat < COALESCE($3::timestamp, $2::timestamp + INTERVAL '1 day')
-                  AND COALESCE(j2.waktu_kembali, j2.waktu_berangkat + INTERVAL '1 day') > $2::timestamp
+                  AND COALESCE(p.tanggal_mulai, j.waktu_berangkat::date) < $3::date
+                  AND COALESCE(p.tanggal_kembali, COALESCE(j.waktu_kembali::date, j.waktu_berangkat::date + 1)) > $2::date
                 LIMIT 1`,
-                [jadwal.id_kendaraan, jadwal.waktu_berangkat, jadwal.waktu_kembali]
+                [id_kendaraan, tanggal_mulai, tanggal_kembali]
             );
-
-            if (cekDoubleBooking.rows.length > 0) {
+            if (cekBentrok.rows.length > 0) {
                 await client.query("ROLLBACK");
-                return res.status(409).json({
-                    pesan: "Kendaraan sudah dipesan pada rentang waktu yang bertabrakan"
-                });
+                return res.status(409).json({pesan: "Mobil sudah dipesan pada rentang tanggal yang bertabrakan"});
             }
+
+            biayaSopir = jenis_sewa === "dengan_sopir"
+                ? BIAYA_SOPIR_PER_HARI * jumlahHari
+                : 0;
+            totalHarga = Number(kendaraan.harga_per_hari) * jumlahHari + biayaSopir;
         }
 
         const cekPelanggan = await client.query(
@@ -263,27 +291,31 @@ router.post("/checkout", async (req, res) => {
             );
             pelanggan = hasilPelanggan.rows[0];
         }
-        const kodePemesanan = buatKodePemesanan();
 
+        const kodePemesanan = buatKodePemesanan();
         const hasilPemesanan = await client.query(
             `INSERT INTO pemesanan (
-                kode_pemesanan,
-                id_pelanggan,
-                id_jadwal,
-                lokasi_penjemputan,
-                tujuan,
-                total_harga,
-                status_pemesanan,
-                status_pembayaran
+                kode_pemesanan, id_pelanggan, id_jadwal, id_kendaraan,
+                lokasi_penjemputan, lokasi_pengembalian, tujuan,
+                tanggal_mulai, tanggal_kembali, jenis_sewa,
+                biaya_sopir, jumlah_hari, total_harga,
+                status_pemesanan, status_pembayaran
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
             RETURNING *`,
             [
                 kodePemesanan,
                 pelanggan.id_pelanggan,
-                jadwal.id_jadwal,
+                jadwal?.id_jadwal || null,
+                jadwal?.id_kendaraan || kendaraan.id_kendaraan,
                 lokasi_penjemputan.trim(),
+                lokasi_pengembalian.trim(),
                 tujuan.trim(),
+                jadwal ? null : tanggal_mulai,
+                jadwal ? null : tanggal_kembali,
+                jadwal ? null : jenis_sewa,
+                biayaSopir,
+                jumlahHari,
                 totalHarga,
                 "menunggu",
                 "belum_bayar"
@@ -291,7 +323,6 @@ router.post("/checkout", async (req, res) => {
         );
 
         const pemesananBaru = hasilPemesanan.rows[0];
-
         if (adalahBus) {
             for (const idKursi of daftarIdKursi) {
                 await client.query(
@@ -303,30 +334,26 @@ router.post("/checkout", async (req, res) => {
         }
 
         await client.query("COMMIT");
-
         res.status(201).json({
             pesan: "Pemesanan berhasil dibuat",
             data: {
                 ...pemesananBaru,
                 nama_pelanggan: pelanggan.nama_pelanggan,
-                nama_kendaraan: jadwal.nama_kendaraan,
-                nama_kategori: jadwal.nama_kategori,
-                waktu_berangkat: jadwal.waktu_berangkat,
-                waktu_kembali: jadwal.waktu_kembali,
+                nama_kendaraan: jadwal?.nama_kendaraan || kendaraan.nama_kendaraan,
+                nama_kategori: jadwal?.nama_kategori || kendaraan.nama_kategori,
+                nama_layanan: jadwal ? "Bus" : "Sewa Mobil",
+                waktu_berangkat: jadwal?.waktu_berangkat || null,
+                waktu_kembali: jadwal?.waktu_kembali || null,
                 kursi: daftarNomorKursi
             }
         });
     } catch (err) {
         await client.query("ROLLBACK");
         if (err.code === "23505") {
-            return res.status(409).json({
-                pesan: "Kursi atau kode pemesanan sudah digunakan, silakan coba lagi"
-            });
+            return res.status(409).json({pesan: "Kursi atau kode pemesanan sudah digunakan, silakan coba lagi"});
         }
         console.error("Gagal memproses checkout pemesanan:", err.message);
-        res.status(500).json({
-            pesan: "Terjadi kesalahan pada server"
-        });
+        res.status(500).json({pesan: "Terjadi kesalahan pada server"});
     } finally {
         client.release();
     }
@@ -346,7 +373,13 @@ router.post("/cek", async (req, res) => {
                 p.id_pemesanan,
                 p.kode_pemesanan,
                 p.lokasi_penjemputan,
+                p.lokasi_pengembalian,
                 p.tujuan,
+                p.tanggal_mulai,
+                p.tanggal_kembali,
+                p.jenis_sewa,
+                p.biaya_sopir,
+                p.jumlah_hari,
                 p.total_harga,
                 p.status_pemesanan,
                 p.status_pembayaran,
@@ -356,22 +389,22 @@ router.post("/cek", async (req, res) => {
                 pl.nomor_whatsapp,
                 pl.email,
                 j.id_jadwal,
-                j.waktu_berangkat,
-                j.waktu_kembali,
-                j.harga AS harga_satuan,
+                COALESCE(j.waktu_berangkat, p.tanggal_mulai::timestamp) AS waktu_berangkat,
+                COALESCE(j.waktu_kembali, p.tanggal_kembali::timestamp) AS waktu_kembali,
+                COALESCE(j.harga, k.harga_per_hari) AS harga_satuan,
                 k.nama_kendaraan,
                 k.merek,
                 k.nomor_polisi,
                 kt.nama_kategori,
-                l.nama_layanan,
+                COALESCE(l.nama_layanan, 'Sewa Mobil') AS nama_layanan,
                 r.asal AS rute_asal,
                 r.tujuan AS rute_tujuan
             FROM pemesanan p
             JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
-            JOIN jadwal j ON p.id_jadwal = j.id_jadwal
-            JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
+            LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
+            JOIN kendaraan k ON k.id_kendaraan = COALESCE(p.id_kendaraan, j.id_kendaraan)
             JOIN kategori kt ON k.id_kategori = kt.id_kategori
-            JOIN layanan l ON j.id_layanan = l.id_layanan
+            LEFT JOIN layanan l ON j.id_layanan = l.id_layanan
             LEFT JOIN rute r ON j.id_rute = r.id_rute
             WHERE UPPER(p.kode_pemesanan) = UPPER($1)`,
             [kode_pemesanan.trim()]
@@ -446,16 +479,16 @@ router.get("/", verifikasiAdmin, async (req, res) => {
                 p.*,
                 pl.nama_pelanggan,
                 pl.nomor_whatsapp,
-                j.waktu_berangkat,
-                j.waktu_kembali,
+                COALESCE(j.waktu_berangkat, p.tanggal_mulai::timestamp) AS waktu_berangkat,
+                COALESCE(j.waktu_kembali, p.tanggal_kembali::timestamp) AS waktu_kembali,
                 k.nama_kendaraan,
                 kt.nama_kategori,
                 r.asal AS rute_asal,
                 r.tujuan AS rute_tujuan
             FROM pemesanan p
             JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
-            JOIN jadwal j ON p.id_jadwal = j.id_jadwal
-            JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
+            LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
+            JOIN kendaraan k ON k.id_kendaraan = COALESCE(p.id_kendaraan, j.id_kendaraan)
             JOIN kategori kt ON k.id_kategori = kt.id_kategori
             LEFT JOIN rute r ON j.id_rute = r.id_rute
             ORDER BY p.dibuat_pada DESC, p.id_pemesanan DESC
@@ -479,23 +512,23 @@ router.get("/:id/detail", verifikasiAdmin, async (req, res) => {
                 pl.nomor_ktp,
                 pl.nomor_whatsapp,
                 pl.email,
-                j.waktu_berangkat,
-                j.waktu_kembali,
-                j.harga AS harga_satuan,
+                COALESCE(j.waktu_berangkat, p.tanggal_mulai::timestamp) AS waktu_berangkat,
+                COALESCE(j.waktu_kembali, p.tanggal_kembali::timestamp) AS waktu_kembali,
+                COALESCE(j.harga, k.harga_per_hari) AS harga_satuan,
                 k.id_kendaraan,
                 k.nama_kendaraan,
                 k.merek,
                 k.nomor_polisi,
                 kt.nama_kategori,
-                l.nama_layanan,
+                COALESCE(l.nama_layanan, 'Sewa Mobil') AS nama_layanan,
                 r.asal AS rute_asal,
                 r.tujuan AS rute_tujuan
             FROM pemesanan p
             JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
-            JOIN jadwal j ON p.id_jadwal = j.id_jadwal
-            JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
+            LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
+            JOIN kendaraan k ON k.id_kendaraan = COALESCE(p.id_kendaraan, j.id_kendaraan)
             JOIN kategori kt ON k.id_kategori = kt.id_kategori
-            JOIN layanan l ON j.id_layanan = l.id_layanan
+            LEFT JOIN layanan l ON j.id_layanan = l.id_layanan
             LEFT JOIN rute r ON j.id_rute = r.id_rute
             WHERE p.id_pemesanan = $1`,
             [id]
@@ -643,7 +676,9 @@ router.post("/", verifikasiAdmin, async (req, res) => {
             kode_pemesanan,
             id_pelanggan,
             id_jadwal,
+            id_kendaraan,
             lokasi_penjemputan,
+            lokasi_pengembalian,
             tujuan,
             total_harga,
             status_pemesanan,
@@ -666,19 +701,22 @@ router.post("/", verifikasiAdmin, async (req, res) => {
                 kode_pemesanan,
                 id_pelanggan,
                 id_jadwal,
+                id_kendaraan,
                 lokasi_penjemputan,
+                lokasi_pengembalian,
                 tujuan,
                 total_harga,
                 status_pemesanan,
                 status_pembayaran
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            VALUES ($1, $2, $3, (SELECT id_kendaraan FROM jadwal WHERE id_jadwal = $3), $4, $5, $6, $7, $8, $9)
             RETURNING *`,
             [
                 kode_pemesanan,
                 id_pelanggan,
                 id_jadwal,
                 lokasi_penjemputan,
+                lokasi_pengembalian || lokasi_penjemputan,
                 tujuan,
                 total_harga,
                 status_pemesanan || "menunggu",
@@ -705,6 +743,7 @@ router.put("/:id", verifikasiAdmin, async (req, res) => {
             id_pelanggan,
             id_jadwal,
             lokasi_penjemputan,
+            lokasi_pengembalian,
             tujuan,
             total_harga,
             status_pemesanan,
@@ -725,13 +764,17 @@ router.put("/:id", verifikasiAdmin, async (req, res) => {
             });
         }
         const result = await pool.query(
-            `UPDATE pemesanan SET kode_pemesanan = $1, id_pelanggan = $2, id_jadwal = $3, lokasi_penjemputan = $4,
-                tujuan = $5, total_harga = $6, status_pemesanan = $7, status_pembayaran = $8 WHERE id_pemesanan = $9 RETURNING *`,
+            `UPDATE pemesanan SET kode_pemesanan = $1, id_pelanggan = $2, id_jadwal = $3,
+                id_kendaraan = (SELECT id_kendaraan FROM jadwal WHERE id_jadwal = $3),
+                lokasi_penjemputan = $4, lokasi_pengembalian = $5, tujuan = $6,
+                total_harga = $7, status_pemesanan = $8, status_pembayaran = $9
+                WHERE id_pemesanan = $10 RETURNING *`,
             [
                 kode_pemesanan,
                 id_pelanggan,
                 id_jadwal,
                 lokasi_penjemputan,
+                lokasi_pengembalian || lokasi_penjemputan,
                 tujuan,
                 total_harga,
                 status_pemesanan,

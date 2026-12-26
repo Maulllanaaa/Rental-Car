@@ -22,6 +22,16 @@ function formatTanggal(tanggal) {
     if (!tanggal) {
         return "-";
     }
+
+    function formatTanggalSewa(tanggal) {
+        if (!tanggal) {
+            return "-";
+        }
+        const tanggalSaja = String(tanggal).slice(0, 10);
+        return new Date(`${tanggalSaja}T00:00:00`).toLocaleDateString("id-ID", {
+            dateStyle: "long"
+        });
+    }
     return new Date(tanggal).toLocaleString("id-ID", {
         dateStyle: "long",
         timeStyle: "short"

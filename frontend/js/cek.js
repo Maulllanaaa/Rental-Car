@@ -23,6 +23,10 @@ function statusBadge(status) {
 function renderHasil(data) {
     const kursi = data.kursi?.map((item) => item.nomor_kursi).join(", ") || "Tidak ada";
     const rute = data.rute_asal && data.rute_tujuan ? `${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}` : "Sesuai permintaan";
+    const adalahMobil = String(data.nama_kategori || "").toLowerCase() === "mobil";
+    const jadwal = adalahMobil
+        ? `<div><small class="text-muted">Tanggal Sewa</small><div>${formatTanggalSewa(data.tanggal_mulai)} - ${formatTanggalSewa(data.tanggal_kembali)}</div></div><div class="mt-2"><small class="text-muted">Jenis Sewa</small><div>${data.jenis_sewa === "dengan_sopir" ? "Dengan Sopir" : "Lepas Kunci"}</div></div>`
+        : `<div><small class="text-muted">Berangkat</small><div>${formatTanggal(data.waktu_berangkat)}</div></div><div class="mt-2"><small class="text-muted">Kembali</small><div>${formatTanggal(data.waktu_kembali)}</div></div><div class="mt-2"><small class="text-muted">Kursi</small><div>${escapeHTML(kursi)}</div></div>`;
     const pembayaran = data.pembayaran;
     const statusPembayaran = pembayaran?.status_pembayaran || data.status_pembayaran;
     const bolehBayar = !["ditolak", "dibatalkan"].includes(data.status_pemesanan)
@@ -56,13 +60,13 @@ function renderHasil(data) {
                         <h5>Detail Perjalanan</h5>
                         <div><small class="text-muted">Kendaraan</small><div>${escapeHTML(data.nama_kendaraan)} (${escapeHTML(data.nomor_polisi)})</div></div>
                         <div class="mt-2"><small class="text-muted">Rute</small><div>${rute}</div></div>
-                        <div class="mt-2"><small class="text-muted">Lokasi / Tujuan</small><div>${escapeHTML(data.lokasi_penjemputan)} - ${escapeHTML(data.tujuan)}</div></div>
+                        <div class="mt-2"><small class="text-muted">Penjemputan</small><div>${escapeHTML(data.lokasi_penjemputan)}</div></div>
+                        <div class="mt-2"><small class="text-muted">Pengembalian</small><div>${escapeHTML(data.lokasi_pengembalian)}</div></div>
+                        <div class="mt-2"><small class="text-muted">Tujuan</small><div>${escapeHTML(data.tujuan)}</div></div>
                     </div>
                     <div class="col-md-6">
-                        <h5>Jadwal & Kursi</h5>
-                        <div><small class="text-muted">Berangkat</small><div>${formatTanggal(data.waktu_berangkat)}</div></div>
-                        <div class="mt-2"><small class="text-muted">Kembali</small><div>${formatTanggal(data.waktu_kembali)}</div></div>
-                        <div class="mt-2"><small class="text-muted">Kursi</small><div>${escapeHTML(kursi)}</div></div>
+                        <h5>${adalahMobil ? "Tanggal & Jenis Sewa" : "Jadwal & Kursi"}</h5>
+                        ${jadwal}
                     </div>
                     <div class="col-md-6">
                         <h5>Pembayaran Terakhir</h5>

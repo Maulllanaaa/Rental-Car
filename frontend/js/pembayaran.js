@@ -25,14 +25,21 @@ function tampilkanSesiKosong() {
 function tampilkanRingkasan(data) {
     const kursi = data.kursi?.map((item) => item.nomor_kursi).join(", ") || "Tidak ada";
     const rute = data.rute_asal && data.rute_tujuan ? `${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}` : "Sesuai permintaan";
+    const adalahMobil = String(data.nama_kategori || "").toLowerCase() === "mobil";
+    const jadwal = adalahMobil
+        ? `<div class="col-md-6"><small class="text-muted d-block">Tanggal Sewa</small>${formatTanggalSewa(data.tanggal_mulai)} - ${formatTanggalSewa(data.tanggal_kembali)}</div>`
+        : `<div class="col-md-6"><small class="text-muted d-block">Berangkat</small>${formatTanggal(data.waktu_berangkat)}</div>`;
+    const kursiAtauJenis = adalahMobil
+        ? `<div class="col-md-6"><small class="text-muted d-block">Jenis Sewa</small>${data.jenis_sewa === "dengan_sopir" ? "Dengan Sopir" : "Lepas Kunci"}</div>`
+        : `<div class="col-md-6"><small class="text-muted d-block">Kursi</small>${escapeHTML(kursi)}</div>`;
     ringkasanPemesanan.innerHTML = `
         <div class="row g-3">
             <div class="col-md-6"><small class="text-muted d-block">Kode Booking</small><strong>${escapeHTML(data.kode_pemesanan)}</strong></div>
             <div class="col-md-6"><small class="text-muted d-block">Total Tagihan</small><strong class="text-primary">${formatRupiah(data.total_harga)}</strong></div>
             <div class="col-md-6"><small class="text-muted d-block">Kendaraan</small>${escapeHTML(data.nama_kendaraan)} (${escapeHTML(data.nomor_polisi)})</div>
             <div class="col-md-6"><small class="text-muted d-block">Rute</small>${rute}</div>
-            <div class="col-md-6"><small class="text-muted d-block">Berangkat</small>${formatTanggal(data.waktu_berangkat)}</div>
-            <div class="col-md-6"><small class="text-muted d-block">Kursi</small>${escapeHTML(kursi)}</div>
+            ${jadwal}
+            ${kursiAtauJenis}
         </div>
     `;
 }

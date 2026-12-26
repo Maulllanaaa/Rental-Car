@@ -27,10 +27,22 @@ function labelMetode(metode) {
 function renderInvoice(data) {
     const kursi = data.kursi?.map((item) => item.nomor_kursi).join(", ") || "Tidak ada";
     const pembayaran = data.pembayaran;
-    const jumlahItem = data.kursi?.length || 1;
-    const subtotal = Number(data.harga_satuan || 0) * jumlahItem;
+    const adalahMobil = String(data.nama_kategori || "").toLowerCase() === "mobil";
+    const jumlahItem = adalahMobil ? Number(data.jumlah_hari || 1) : (data.kursi?.length || 1);
+    const subtotal = adalahMobil
+        ? Number(data.harga_satuan || 0) * jumlahItem + Number(data.biaya_sopir || 0)
+        : Number(data.harga_satuan || 0) * jumlahItem;
     const metode = labelMetode(pembayaran?.metode_pembayaran);
     const rute = data.rute_asal && data.rute_tujuan ? `${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}` : "Sesuai permintaan";
+    const jadwal = adalahMobil
+        ? `<div><small class="text-muted">Tanggal Sewa</small><div>${formatTanggalSewa(data.tanggal_mulai)} - ${formatTanggalSewa(data.tanggal_kembali)}</div></div><div class="mt-2"><small class="text-muted">Jenis Sewa</small><div>${data.jenis_sewa === "dengan_sopir" ? "Dengan Sopir" : "Lepas Kunci"}</div></div>`
+        : `<div><small class="text-muted">Berangkat</small><div>${formatTanggal(data.waktu_berangkat)}</div></div><div class="mt-2"><small class="text-muted">Kembali</small><div>${formatTanggal(data.waktu_kembali)}</div></div>`;
+    const kursiAtauJenis = adalahMobil
+        ? `<div><small class="text-muted">Jenis Sewa</small><div>${data.jenis_sewa === "dengan_sopir" ? "Dengan Sopir" : "Lepas Kunci"}</div></div>`
+        : `<div><small class="text-muted">Kursi</small><div>${escapeHTML(kursi)}</div></div>`;
+    const rincianBiaya = adalahMobil
+        ? `<div class="d-flex justify-content-between"><span>Harga sewa per hari</span><strong>${formatRupiah(data.harga_satuan)}</strong></div><div class="d-flex justify-content-between mt-2"><span>Jumlah hari</span><strong>${jumlahItem}</strong></div><div class="d-flex justify-content-between mt-2"><span>Biaya sopir</span><strong>${formatRupiah(data.biaya_sopir)}</strong></div>`
+        : `<div class="d-flex justify-content-between"><span>Harga satuan</span><strong>${formatRupiah(data.harga_satuan)}</strong></div><div class="d-flex justify-content-between mt-2"><span>Jumlah item / kursi</span><strong>${jumlahItem}</strong></div>`;
 
     invoice.innerHTML = `
         <div class="card shadow-sm border-0">
@@ -57,23 +69,23 @@ function renderInvoice(data) {
                         <div class="mt-2"><small class="text-muted">Merek</small><div>${escapeHTML(data.merek)}</div></div>
                     </div>
                     <div class="col-md-6">
-                        <h5>Rute & Jadwal</h5>
+                        <h5>${adalahMobil ? "Rute & Tanggal Sewa" : "Rute & Jadwal"}</h5>
                         <div><small class="text-muted">Rute</small><div>${rute}</div></div>
-                        <div class="mt-2"><small class="text-muted">Penjemputan</small><div>${escapeHTML(data.lokasi_penjemputan)} - ${escapeHTML(data.tujuan)}</div></div>
-                        <div class="mt-2"><small class="text-muted">Berangkat</small><div>${formatTanggal(data.waktu_berangkat)}</div></div>
-                        <div class="mt-2"><small class="text-muted">Kembali</small><div>${formatTanggal(data.waktu_kembali)}</div></div>
+                        <div class="mt-2"><small class="text-muted">Penjemputan</small><div>${escapeHTML(data.lokasi_penjemputan)}</div></div>
+                        <div class="mt-2"><small class="text-muted">Pengembalian</small><div>${escapeHTML(data.lokasi_pengembalian)}</div></div>
+                        <div class="mt-2"><small class="text-muted">Tujuan</small><div>${escapeHTML(data.tujuan)}</div></div>
+                        ${jadwal}
                     </div>
                     <div class="col-md-6">
-                        <h5>Kursi & Pembayaran</h5>
-                        <div><small class="text-muted">Kursi</small><div>${escapeHTML(kursi)}</div></div>
+                        <h5>${adalahMobil ? "Sewa" : "Kursi"} &amp; Pembayaran</h5>
+                        ${kursiAtauJenis}
                         <div class="mt-2"><small class="text-muted">Metode Pembayaran</small><div>${escapeHTML(metode)}</div></div>
                         <div class="mt-2"><small class="text-muted">Status Pembayaran Terakhir</small><div>${statusBadge(pembayaran?.status_pembayaran || data.status_pembayaran)}</div></div>
                     </div>
                 </div>
                 <div class="mt-4 border-top pt-4">
                     <h5>Rincian Biaya</h5>
-                    <div class="d-flex justify-content-between"><span>Harga satuan</span><strong>${formatRupiah(data.harga_satuan)}</strong></div>
-                    <div class="d-flex justify-content-between mt-2"><span>Jumlah item / kursi</span><strong>${jumlahItem}</strong></div>
+                    ${rincianBiaya}
                     <div class="d-flex justify-content-between mt-2"><span>Subtotal</span><strong>${formatRupiah(subtotal)}</strong></div>
                     <div class="d-flex justify-content-between mt-3 border-top pt-3 fs-5"><span>Total Tagihan</span><strong class="text-primary">${formatRupiah(data.total_harga)}</strong></div>
                 </div>

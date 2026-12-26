@@ -4,6 +4,7 @@ const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
 const {uploadKendaraan, validasiDanRapikanGambar} = require("../middleware/upload");
+const {BIAYA_SOPIR_PER_HARI} = require("../rental-config");
 
 function hapusFileJikaAda(file){
     if(file && file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path);
@@ -63,7 +64,7 @@ router.get("/:id", async(req, res)=>{
         const {id} = req.params;
         const result = await pool.query("SELECT k.*, kt.nama_kategori FROM kendaraan k JOIN kategori kt ON k.id_kategori = kt.id_kategori WHERE k.id_kendaraan = $1", [id]);
         if(result.rows.length === 0) return res.status(404).json({pesan : "Kendaraan tidak ditemukan"});
-        res.json(result.rows[0]);
+        res.json({...result.rows[0], biaya_sopir_per_hari: BIAYA_SOPIR_PER_HARI});
     }catch(err){
         console.error(err.message);
         res.status(500).json({pesan : "Terjadi kesalahan pada server"});

@@ -143,11 +143,11 @@ router.post("/link", verifikasiAdmin, async (req, res) => {
                 pl.nama_pelanggan,
                 pl.nomor_whatsapp,
                 k.nama_kendaraan,
-                j.waktu_berangkat
+                COALESCE(j.waktu_berangkat, p.tanggal_mulai::timestamp) AS waktu_berangkat
             FROM pemesanan p
             JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
-            JOIN jadwal j ON p.id_jadwal = j.id_jadwal
-            JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
+            LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
+            JOIN kendaraan k ON k.id_kendaraan = COALESCE(p.id_kendaraan, j.id_kendaraan)
             WHERE p.id_pemesanan = $1`,
             [id_pemesanan]
         );

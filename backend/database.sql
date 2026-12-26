@@ -96,13 +96,29 @@ CREATE TABLE IF NOT EXISTS pemesanan (
     id_pemesanan SERIAL PRIMARY KEY,
     kode_pemesanan VARCHAR NOT NULL UNIQUE,
     id_pelanggan INTEGER NOT NULL REFERENCES pelanggan(id_pelanggan),
-    id_jadwal INTEGER NOT NULL REFERENCES jadwal(id_jadwal),
+    id_jadwal INTEGER REFERENCES jadwal(id_jadwal),
+    id_kendaraan INTEGER NOT NULL REFERENCES kendaraan(id_kendaraan),
     lokasi_penjemputan TEXT NOT NULL,
+    lokasi_pengembalian TEXT NOT NULL,
     tujuan TEXT NOT NULL,
+    tanggal_mulai DATE,
+    tanggal_kembali DATE,
+    jenis_sewa VARCHAR CONSTRAINT pemesanan_jenis_sewa_check
+        CHECK (jenis_sewa IS NULL OR jenis_sewa IN ('dengan_sopir', 'lepas_kunci')),
+    biaya_sopir BIGINT DEFAULT 0 CHECK (biaya_sopir >= 0),
+    jumlah_hari INTEGER DEFAULT 1 CHECK (jumlah_hari > 0),
     total_harga BIGINT NOT NULL CHECK (total_harga >= 0),
     status_pemesanan VARCHAR DEFAULT 'menunggu' CHECK (status_pemesanan IN ('menunggu', 'dikonfirmasi', 'ditolak', 'selesai', 'dibatalkan')),
     status_pembayaran VARCHAR DEFAULT 'belum_bayar' CHECK (status_pembayaran IN ('belum_bayar', 'menunggu_verifikasi', 'lunas', 'ditolak')),
-    dibuat_pada TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    dibuat_pada TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pemesanan_sumber_check CHECK (
+        (id_jadwal IS NOT NULL AND jenis_sewa IS NULL)
+        OR (id_jadwal IS NULL AND jenis_sewa IN ('dengan_sopir', 'lepas_kunci'))
+    ),
+    CONSTRAINT pemesanan_tanggal_sewa_check CHECK (
+        (id_jadwal IS NULL AND tanggal_mulai IS NOT NULL AND tanggal_kembali IS NOT NULL AND tanggal_kembali >= tanggal_mulai)
+        OR (id_jadwal IS NOT NULL AND tanggal_mulai IS NULL AND tanggal_kembali IS NULL)
+    )
 );
 
 CREATE TABLE IF NOT EXISTS pemesanan_kursi (

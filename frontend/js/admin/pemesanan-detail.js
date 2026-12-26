@@ -30,6 +30,10 @@ async function muatTemplate(){
 function renderDetail(data){
     const kursi = data.kursi?.length > 0 ? data.kursi.map((k)=> k.nomor_kursi).join(", ") : "-";
     const rute = data.rute_asal && data.rute_tujuan ? `${escapeHTML(data.rute_asal)} → ${escapeHTML(data.rute_tujuan)}` : "Sesuai permintaan";
+    const adalahMobil = String(data.nama_kategori || "").toLowerCase() === "mobil";
+    const jadwal = adalahMobil
+        ? `<div>Tanggal sewa: ${formatTanggalSewa(data.tanggal_mulai)} - ${formatTanggalSewa(data.tanggal_kembali)}</div><div>Jenis sewa: ${data.jenis_sewa === "dengan_sopir" ? "Dengan Sopir" : "Lepas Kunci"}</div>`
+        : `<div>Rute: ${rute}</div><div>Berangkat: ${formatTanggal(data.waktu_berangkat)}</div>`;
     const riwayatBayar = data.riwayat_pembayaran?.length > 0
         ? data.riwayat_pembayaran.map((pb)=>{
             const foto = pb.bukti_pembayaran
@@ -66,9 +70,9 @@ function renderDetail(data){
                         <hr>
                         <div class="row g-3">
                             <div class="col-md-6"><small class="text-muted d-block">Pelanggan</small><strong>${escapeHTML(data.nama_pelanggan)}</strong><div>KTP: ${escapeHTML(data.nomor_ktp)}</div><div>WA: ${escapeHTML(data.nomor_whatsapp)}</div><div>Email: ${escapeHTML(data.email || "-")}</div></div>
-                            <div class="col-md-6"><small class="text-muted d-block">Kendaraan &amp; Jadwal</small><strong>${escapeHTML(data.nama_kendaraan)} (${escapeHTML(data.nomor_polisi)})</strong><div>${escapeHTML(data.nama_kategori)} / ${escapeHTML(data.nama_layanan)}</div><div>Rute: ${rute}</div><div>Berangkat: ${formatTanggal(data.waktu_berangkat)}</div></div>
-                            <div class="col-md-6"><small class="text-muted d-block">Jemput &amp; Tujuan</small>${escapeHTML(data.lokasi_penjemputan)} → ${escapeHTML(data.tujuan)}</div>
-                            <div class="col-md-6"><small class="text-muted d-block">Kursi &amp; Total</small>Kursi: <strong>${escapeHTML(kursi)}</strong><br>Total: <strong class="text-primary">${formatRupiah(data.total_harga)}</strong></div>
+                            <div class="col-md-6"><small class="text-muted d-block">Kendaraan &amp; ${adalahMobil ? "Sewa" : "Jadwal"}</small><strong>${escapeHTML(data.nama_kendaraan)} (${escapeHTML(data.nomor_polisi)})</strong><div>${escapeHTML(data.nama_kategori)} / ${escapeHTML(data.nama_layanan)}</div>${jadwal}</div>
+                            <div class="col-md-6"><small class="text-muted d-block">Jemput, Pengembalian &amp; Tujuan</small>${escapeHTML(data.lokasi_penjemputan)} → ${escapeHTML(data.lokasi_pengembalian)} → ${escapeHTML(data.tujuan)}</div>
+                            <div class="col-md-6"><small class="text-muted d-block">${adalahMobil ? "Jenis Sewa" : "Kursi"} &amp; Total</small>${adalahMobil ? "Jenis Sewa" : "Kursi"}: <strong>${adalahMobil ? (data.jenis_sewa === "dengan_sopir" ? "Dengan Sopir" : "Lepas Kunci") : escapeHTML(kursi)}</strong><br>Total: <strong class="text-primary">${formatRupiah(data.total_harga)}</strong></div>
                         </div>
                     </div>
                 </div>

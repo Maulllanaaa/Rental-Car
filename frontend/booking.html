@@ -48,14 +48,68 @@
                 <input type="email" class="form-control" id="email" />
               </div>
               <hr />
-              <h5 class="mb-3">Informasi Penjemputan</h5>
-              <div class="mb-3">
-                <label for="lokasi_penjemputan" class="form-label">Lokasi Penjemputan</label>
-                <input type="text" class="form-control" id="lokasi_penjemputan" required />
+              <h5 class="mb-3" id="judulInformasiLokasi">Informasi Lokasi</h5>
+              <div id="bagianMobil" hidden>
+                <div class="mb-3">
+                  <label for="jenis_sewa" class="form-label">Jenis Sewa</label>
+                  <select id="jenis_sewa" class="form-select" required>
+                    <option value="">Pilih jenis sewa</option>
+                    <option value="dengan_sopir">Dengan Sopir</option>
+                    <option value="lepas_kunci">Lepas Kunci</option>
+                  </select>
+                </div>
+                <div id="wadahPenjemputanSopir" hidden>
+                  <div class="mb-3">
+                    <label for="lokasi_penjemputan_sopir" class="form-label">Lokasi Penjemputan</label>
+                    <input type="text" class="form-control" id="lokasi_penjemputan_sopir" placeholder="Masukkan alamat lengkap penjemputan" required />
+                  </div>
+                  <div class="mb-3">
+                    <label for="lokasi_pengembalian_sopir" class="form-label">Lokasi Pengembalian</label>
+                    <input type="text" class="form-control" id="lokasi_pengembalian_sopir" placeholder="Masukkan lokasi pengembalian" required />
+                  </div>
+                </div>
+                <div id="wadahCabangLepasKunci" hidden>
+                  <div class="mb-3">
+                    <label for="cabang_pengambilan" class="form-label">Cabang Pengambilan Mobil</label>
+                    <select id="cabang_pengambilan" class="form-select" required>
+                      <option value="">Pilih cabang pengambilan</option>
+                      <option value="Cabang Jakarta">Cabang Jakarta</option>
+                      <option value="Cabang Bandung">Cabang Bandung</option>
+                      <option value="Cabang Surabaya">Cabang Surabaya</option>
+                      <option value="Cabang Ponorogo">Cabang Ponorogo</option>
+                      <option value="Cabang Madiun">Cabang Madiun</option>
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label for="cabang_pengembalian" class="form-label">Cabang Pengembalian Mobil</label>
+                    <select id="cabang_pengembalian" class="form-select" required>
+                      <option value="">Pilih cabang pengembalian</option>
+                      <option value="Cabang Jakarta">Cabang Jakarta</option>
+                      <option value="Cabang Bandung">Cabang Bandung</option>
+                      <option value="Cabang Surabaya">Cabang Surabaya</option>
+                      <option value="Cabang Ponorogo">Cabang Ponorogo</option>
+                      <option value="Cabang Madiun">Cabang Madiun</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="mb-3">
+                  <label for="tanggal_mulai" class="form-label">Tanggal Mulai Sewa</label>
+                  <input type="date" class="form-control" id="tanggal_mulai" required />
+                </div>
+                <div class="mb-3">
+                  <label for="tanggal_kembali" class="form-label">Tanggal Kembali</label>
+                  <input type="date" class="form-control" id="tanggal_kembali" required />
+                </div>
               </div>
-              <div class="mb-3">
-                <label for="tujuan" class="form-label">Tujuan</label>
-                <input type="text" class="form-control" id="tujuan" required />
+              <div id="wadahInformasiTerminal" hidden>
+                <div class="mb-3">
+                  <span class="form-label">Terminal Keberangkatan</span>
+                  <div class="form-control bg-light" id="terminal_keberangkatan">-</div>
+                </div>
+                <div class="mb-3">
+                  <span class="form-label">Terminal Tujuan</span>
+                  <div class="form-control bg-light" id="terminal_tujuan">-</div>
+                </div>
               </div>
               <div id="wadahCaptcha" class="mb-3"></div>
               <button type="submit" id="btnSubmit" class="btn btn-primary btn-lg w-100 mt-2">Checkout &amp; Dapatkan Kode Booking</button>

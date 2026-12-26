@@ -84,6 +84,10 @@ function pilihJadwal(idJadwal, harga){
 async function init(){
     try{
         await muatKendaraan();
+        if(kategoriKendaraan === "mobil"){
+            window.location.href = `booking.html?id=${encodeURIComponent(idKendaraan)}`;
+            return;
+        }
         await Promise.all([muatRute(), muatJadwal()]);
     }catch(error){
         informasiKendaraan.className = "alert alert-danger mb-0";

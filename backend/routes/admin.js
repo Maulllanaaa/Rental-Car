@@ -30,8 +30,8 @@ router.get("/dashboard", verifikasiAdmin, async (req, res) => {
                 p.dibuat_pada
             FROM pemesanan p
             JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
-            JOIN jadwal j ON p.id_jadwal = j.id_jadwal
-            JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
+            LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
+            JOIN kendaraan k ON k.id_kendaraan = COALESCE(p.id_kendaraan, j.id_kendaraan)
             ORDER BY p.dibuat_pada DESC
             LIMIT 10
         `);
@@ -84,8 +84,8 @@ router.get("/laporan", verifikasiAdmin, async (req, res) => {
                 pl.nomor_whatsapp,
                 k.nama_kendaraan,
                 kt.nama_kategori,
-                l.nama_layanan,
-                j.waktu_berangkat,
+                COALESCE(l.nama_layanan, 'Sewa Mobil') AS nama_layanan,
+                COALESCE(j.waktu_berangkat, p.tanggal_mulai::timestamp) AS waktu_berangkat,
                 p.lokasi_penjemputan,
                 p.tujuan,
                 p.total_harga,
@@ -94,10 +94,10 @@ router.get("/laporan", verifikasiAdmin, async (req, res) => {
                 p.dibuat_pada
             FROM pemesanan p
             JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
-            JOIN jadwal j ON p.id_jadwal = j.id_jadwal
-            JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
+            LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
+            JOIN kendaraan k ON k.id_kendaraan = COALESCE(p.id_kendaraan, j.id_kendaraan)
             JOIN kategori kt ON k.id_kategori = kt.id_kategori
-            JOIN layanan l ON j.id_layanan = l.id_layanan
+            LEFT JOIN layanan l ON j.id_layanan = l.id_layanan
             ${whereClause}
             ORDER BY p.dibuat_pada DESC`,
             nilai

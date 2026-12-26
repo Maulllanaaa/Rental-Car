@@ -29,8 +29,17 @@ async function tampilkanDetail(){
         const htmlFasilitas = fasilitas.length > 0
             ? fasilitas.map((item)=>`<span class="badge badge-fasilitas px-3 py-2"><i class="bi bi-check-circle-fill me-1"></i>${escapeHTML(item.nama_fasilitas)}</span>`).join("")
             : `<span class="text-muted">Belum ada data fasilitas.</span>`;
+        const adalahMobil = String(kendaraan.nama_kategori || "").toLowerCase() === "mobil";
+        if(adalahMobil){
+            sessionStorage.setItem("id_kendaraan", kendaraan.id_kendaraan);
+            sessionStorage.removeItem("id_jadwal");
+        }
+        const tautanPesan = adalahMobil
+            ? `booking.html?id=${encodeURIComponent(kendaraan.id_kendaraan)}`
+            : `jadwal.html?id=${encodeURIComponent(kendaraan.id_kendaraan)}`;
+        const teksPesan = adalahMobil ? "Pesan Mobil" : "Lihat Jadwal &amp; Pesan";
         const tombolPesan = kendaraan.status === "tersedia"
-            ? `<a href="jadwal.html?id=${encodeURIComponent(kendaraan.id_kendaraan)}" class="btn btn-primary btn-lg w-100 mt-4"><i class="bi bi-calendar-check me-1"></i>Lihat Jadwal &amp; Pesan</a>`
+            ? `<a href="${tautanPesan}" class="btn btn-primary btn-lg w-100 mt-4"><i class="bi bi-calendar-check me-1"></i>${teksPesan}</a>`
             : `<button type="button" class="btn btn-secondary btn-lg w-100 mt-4" disabled>Kendaraan Sedang Tidak Tersedia</button>`;
         detailKendaraan.innerHTML = `
             <div class="row g-4 align-items-start">
