@@ -3,6 +3,18 @@ const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
 
+async function cekKendaraanBus(idKendaraan) {
+    const result = await pool.query(
+        `SELECT k.id_kendaraan
+        FROM kendaraan k
+        JOIN kategori kt ON kt.id_kategori = k.id_kategori
+        WHERE k.id_kendaraan = $1
+          AND LOWER(kt.nama_kategori) = 'bus'`,
+        [idKendaraan]
+    );
+    return result.rows.length > 0;
+}
+
 router.get("/", async(req, res)=>{
     try{
         const {id_kendaraan, tanggal, id_rute, id_layanan, status} = req.query;
@@ -60,6 +72,7 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
     try{
         const {id_kendaraan, id_layanan, id_rute, waktu_berangkat, waktu_kembali, harga, status} = req.body;
         if(!id_kendaraan || !id_layanan || !waktu_berangkat || harga === undefined || harga === null || harga === "") return res.status(400).json({pesan : "Kendaraan, layanan, waktu berangkat, dan harga wajib diisi"});
+        if(!(await cekKendaraanBus(id_kendaraan))) return res.status(400).json({pesan : "Jadwal hanya dapat dibuat untuk kendaraan kategori bus"});
         const result = await pool.query(`INSERT INTO jadwal (id_kendaraan, id_layanan, id_rute, waktu_berangkat, waktu_kembali, harga, status) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`, [id_kendaraan, id_layanan, id_rute || null, waktu_berangkat, waktu_kembali || null, harga, status || "tersedia"]);
         res.status(201).json({pesan : "Jadwal berhasil ditambahkan", data : result.rows[0]});
     }catch(err){
@@ -73,6 +86,7 @@ router.put("/:id", verifikasiAdmin, async(req, res)=>{
         const {id} = req.params;
         const {id_kendaraan, id_layanan, id_rute, waktu_berangkat, waktu_kembali, harga, status} = req.body;
         if(!id_kendaraan || !id_layanan || !waktu_berangkat || harga === undefined || harga === null || harga === "") return res.status(400).json({pesan : "Kendaraan, layanan, waktu berangkat, dan harga wajib diisi"});
+        if(!(await cekKendaraanBus(id_kendaraan))) return res.status(400).json({pesan : "Jadwal hanya dapat diubah untuk kendaraan kategori bus"});
         const result = await pool.query(`UPDATE jadwal SET id_kendaraan = $1, id_layanan = $2, id_rute = $3, waktu_berangkat = $4, waktu_kembali = $5, harga = $6, status = $7 WHERE id_jadwal = $8 RETURNING *`, [id_kendaraan, id_layanan, id_rute || null, waktu_berangkat, waktu_kembali || null, harga, status || "tersedia", id]);
         if(result.rows.length === 0) return res.status(404).json({pesan : "Jadwal tidak ditemukan"});
         res.status(200).json({pesan : "Jadwal berhasil diperbarui", data : result.rows[0]});

@@ -77,7 +77,7 @@ Rental Car/
   - Kendaraan (`/api/kendaraan`) — mendukung filter `?kategori=` / `?id_kategori=` / `?status=`, upload foto opsional via `multer`, dan endpoint fasilitas (`GET /api/kendaraan/:id/fasilitas`).
   - Kategori (`/api/kategori`), Layanan (`/api/layanan`), Fasilitas (`/api/fasilitas`), Relasi Kendaraan-Fasilitas (`/api/kendaraan-fasilitas`).
   - Rute (`/api/rute`) dan Kursi Kendaraan (`/api/kursi-kendaraan`).
-  - Jadwal (`/api/jadwal`) — mendukung filter `?id_kendaraan=&tanggal=&id_rute=&id_layanan=&status=` serta endpoint publik ketersediaan kursi per jadwal (`GET /api/jadwal/:id/kursi`, tanpa membocorkan `id_pemesanan`).
+  - Jadwal bus (`/api/jadwal`) — admin hanya dapat membuat atau mengubah jadwal untuk kendaraan kategori bus; mendukung filter `?id_kendaraan=&tanggal=&id_rute=&id_layanan=&status=` serta endpoint publik ketersediaan kursi per jadwal (`GET /api/jadwal/:id/kursi`, tanpa membocorkan `id_pemesanan`).
 - Pemesanan tanpa login:
   - `POST /api/pemesanan/checkout` — validasi KTP (16 digit), nomor WhatsApp, & email; hook verifikasi CAPTCHA (Cloudflare Turnstile / Google reCAPTCHA); transaksi PostgreSQL (`BEGIN/COMMIT/ROLLBACK`); lock jadwal `FOR UPDATE`; pencegahan _double booking_ kursi (bus) maupun jadwal (mobil); hitung ulang `total_harga` di server; `ON CONFLICT (nomor_ktp)` agar pelanggan lama dapat memesan ulang; dan pembuatan `kode_pemesanan` unik (`BK-YYYYMMDD-XXXXXX`).
   - `POST /api/pemesanan/cek` — cek status pemesanan & pembayaran menggunakan kode booking + verifikasi nomor WhatsApp/KTP (nomor KTP disensor pada response publik).
@@ -191,7 +191,7 @@ Sesuai ketentuan tugas 5.7, berikut tools AI yang digunakan selama pengembangan 
 
 | Tool AI                                      | Peran / Pemanfaatan                                                                                                                                   |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Google Antigravity** (AI coding assistant) | Review kode terhadap spesifikasi tugas, identifikasi dan perbaikan bug, perancangan struktur folder frontend, membantu penyelesaian endpoint backend. |
+| **Google Antigravity** (AI coding assistant) | Review kode terhadap spesifikasi tugas, identifikasi dan membantu menemukan serta perbaikan bug, perancangan struktur folder frontend, membantu penyelesaian endpoint backend.
 
 ---
 
