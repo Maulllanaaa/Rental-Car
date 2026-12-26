@@ -50,7 +50,7 @@
 
         daftarTransaksi.innerHTML = transaksi.map((item) => `
             <tr>
-                <td class="fw-semibold">${escapeHTML(item.kode_pemesanan)}</td>
+                <td class="fw-semibold"><a href="pemesanan-detail.html?id=${encodeURIComponent(item.id_pemesanan)}">${escapeHTML(item.kode_pemesanan)}</a></td>
                 <td>${escapeHTML(item.nama_pelanggan)}</td>
                 <td>${escapeHTML(item.nama_kendaraan)}</td>
                 <td>${formatRupiah(item.total_harga)}</td>

@@ -95,6 +95,9 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
             data : result.rows[0]
         })
     }catch(err){
+        if(err.code === "23503"){
+            return res.status(409).json({pesan : "Layanan masih digunakan pada jadwal"});
+        }
         console.error("terjadi kesalhan saat menghapus data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalhan pada server"

@@ -30,6 +30,7 @@ function renderInvoice(data) {
     const jumlahItem = data.kursi?.length || 1;
     const subtotal = Number(data.harga_satuan || 0) * jumlahItem;
     const metode = labelMetode(pembayaran?.metode_pembayaran);
+    const rute = data.rute_asal && data.rute_tujuan ? `${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}` : "Sesuai permintaan";
 
     invoice.innerHTML = `
         <div class="card shadow-sm border-0">
@@ -57,7 +58,7 @@ function renderInvoice(data) {
                     </div>
                     <div class="col-md-6">
                         <h5>Rute & Jadwal</h5>
-                        <div><small class="text-muted">Rute</small><div>${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}</div></div>
+                        <div><small class="text-muted">Rute</small><div>${rute}</div></div>
                         <div class="mt-2"><small class="text-muted">Penjemputan</small><div>${escapeHTML(data.lokasi_penjemputan)} - ${escapeHTML(data.tujuan)}</div></div>
                         <div class="mt-2"><small class="text-muted">Berangkat</small><div>${formatTanggal(data.waktu_berangkat)}</div></div>
                         <div class="mt-2"><small class="text-muted">Kembali</small><div>${formatTanggal(data.waktu_kembali)}</div></div>

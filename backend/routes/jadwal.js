@@ -17,7 +17,7 @@ router.get("/", async(req, res)=>{
         const result = await pool.query(`SELECT j.*, k.nama_kendaraan, k.id_kategori, kt.nama_kategori, l.nama_layanan, r.asal AS rute_asal, r.tujuan AS rute_tujuan,
             (SELECT COUNT(*)::int FROM kursi_kendaraan kk WHERE kk.id_kendaraan = j.id_kendaraan) AS total_kursi,
             (SELECT COUNT(*)::int FROM pemesanan_kursi pk WHERE pk.id_jadwal = j.id_jadwal) AS kursi_terisi,
-            EXISTS (SELECT 1 FROM pemesanan p WHERE p.id_jadwal = j.id_jadwal AND p.status_pemesanan NOT IN ('ditolak', 'dibatalkan')) AS sudah_dipesan
+            EXISTS (SELECT 1 FROM pemesanan p JOIN jadwal j2 ON p.id_jadwal = j2.id_jadwal WHERE j2.id_kendaraan = j.id_kendaraan AND p.status_pemesanan NOT IN ('ditolak', 'dibatalkan') AND j2.waktu_berangkat < COALESCE(j.waktu_kembali, j.waktu_berangkat + INTERVAL '1 day') AND COALESCE(j2.waktu_kembali, j2.waktu_berangkat + INTERVAL '1 day') > j.waktu_berangkat) AS sudah_dipesan
             FROM jadwal j JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan JOIN kategori kt ON k.id_kategori = kt.id_kategori
             JOIN layanan l ON j.id_layanan = l.id_layanan LEFT JOIN rute r ON j.id_rute = r.id_rute ${whereClause}
             ORDER BY j.waktu_berangkat ASC, j.id_jadwal ASC`, nilai);
@@ -63,6 +63,7 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
         const result = await pool.query(`INSERT INTO jadwal (id_kendaraan, id_layanan, id_rute, waktu_berangkat, waktu_kembali, harga, status) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`, [id_kendaraan, id_layanan, id_rute || null, waktu_berangkat, waktu_kembali || null, harga, status || "tersedia"]);
         res.status(201).json({pesan : "Jadwal berhasil ditambahkan", data : result.rows[0]});
     }catch(err){
+        if(err.code === "23514") return res.status(400).json({pesan : "Waktu kembali harus lebih besar dari waktu berangkat"});
         console.error("Terjadi kesalahan saat menambahkan data", err.message);
         res.status(500).json({pesan : "Terjadi kesalahan pada server"});
     }
@@ -76,6 +77,7 @@ router.put("/:id", verifikasiAdmin, async(req, res)=>{
         if(result.rows.length === 0) return res.status(404).json({pesan : "Jadwal tidak ditemukan"});
         res.status(200).json({pesan : "Jadwal berhasil diperbarui", data : result.rows[0]});
     }catch(err){
+        if(err.code === "23514") return res.status(400).json({pesan : "Waktu kembali harus lebih besar dari waktu berangkat"});
         console.error("Terjadi kesalahan saat mengubah data", err.message);
         res.status(500).json({pesan : "Terjadi kesalahan pada server"});
     }
@@ -87,6 +89,7 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
         if(result.rows.length === 0) return res.status(404).json({pesan : "Jadwal tidak ditemukan"});
         res.status(200).json({pesan : "Jadwal berhasil dihapus", data : result.rows[0]});
     }catch(err){
+        if(err.code === "23503") return res.status(409).json({pesan : "Jadwal masih digunakan pada data pemesanan"});
         console.error("Terjadi kesalahan saat menghapus data", err.message);
         res.status(500).json({pesan : "Terjadi kesalahan pada server"});
     }

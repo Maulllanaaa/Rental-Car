@@ -1,9 +1,10 @@
 const fs = require("fs");
+const path = require("path");
 const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
-const uploadGambar = require("../middleware/upload");
+const {uploadBukti, validasiDanRapikanGambar, folderBukti} = require("../middleware/upload");
 
 function normalisasiNomorWa(nomor) {
     let hasil = String(nomor || "").replace(/\D/g, "");
@@ -45,6 +46,34 @@ router.get("/", verifikasiAdmin, async (req, res) => {
     }
 });
 
+router.get("/:id/bukti", verifikasiAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const result = await pool.query(
+            "SELECT bukti_pembayaran FROM pembayaran WHERE id_pembayaran = $1",
+            [id]
+        );
+        if (result.rows.length === 0 || !result.rows[0].bukti_pembayaran) {
+            return res.status(404).json({
+                pesan: "Bukti pembayaran tidak ditemukan"
+            });
+        }
+        const namaFile = path.basename(result.rows[0].bukti_pembayaran);
+        const pathFile = path.resolve(folderBukti, namaFile);
+        if (!pathFile.startsWith(path.resolve(folderBukti) + path.sep) || !fs.existsSync(pathFile)) {
+            return res.status(404).json({
+                pesan: "File bukti pembayaran tidak ditemukan"
+            });
+        }
+        res.sendFile(pathFile);
+    } catch (err) {
+        console.error("Gagal mengambil bukti pembayaran:", err.message);
+        res.status(500).json({
+            pesan: "Terjadi kesalahan pada server"
+        });
+    }
+});
+
 router.get("/:id", verifikasiAdmin, async (req, res) => {
     try {
         const { id } = req.params;
@@ -77,7 +106,7 @@ router.get("/:id", verifikasiAdmin, async (req, res) => {
     }
 });
 
-router.post("/", uploadGambar.single("bukti_pembayaran"), async (req, res) => {
+router.post("/", uploadBukti.single("bukti_pembayaran"), validasiDanRapikanGambar, async (req, res) => {
     const client = await pool.connect();
     try {
         const { kode_pemesanan, verifikasi, metode_pembayaran, jumlah_bayar } = req.body;
@@ -149,19 +178,19 @@ router.post("/", uploadGambar.single("bukti_pembayaran"), async (req, res) => {
             });
         }
 
+        if (pemesanan.status_pembayaran === "menunggu_verifikasi") {
+            await client.query("ROLLBACK");
+            hapusFileJikaAda(req.file);
+            return res.status(409).json({
+                pesan: "Pembayaran sebelumnya sedang menunggu verifikasi admin"
+            });
+        }
+
         if (pemesanan.status_pembayaran === "lunas") {
             await client.query("ROLLBACK");
             hapusFileJikaAda(req.file);
             return res.status(409).json({
                 pesan: "Pemesanan ini sudah lunas"
-            });
-        }
-
-        if (pemesanan.status_pembayaran === "menunggu_verifikasi") {
-            await client.query("ROLLBACK");
-            hapusFileJikaAda(req.file);
-            return res.status(409).json({
-                pesan: "Pembayaran sudah dikirim dan sedang menunggu verifikasi"
             });
         }
 
@@ -217,7 +246,7 @@ router.put("/:id", verifikasiAdmin, async (req, res) => {
     try {
         const { id } = req.params;
         const { status_pembayaran } = req.body;
-        const statusValid = ["menunggu", "terverifikasi", "ditolak"];
+        const statusValid = ["terverifikasi", "ditolak"];
 
         if (!statusValid.includes(status_pembayaran)) {
             return res.status(400).json({
@@ -226,6 +255,37 @@ router.put("/:id", verifikasiAdmin, async (req, res) => {
         }
 
         await client.query("BEGIN");
+
+        const cekLama = await client.query(
+            `SELECT pb.id_pembayaran, pb.id_pemesanan, pb.status_pembayaran, p.status_pemesanan
+            FROM pembayaran pb
+            JOIN pemesanan p ON pb.id_pemesanan = p.id_pemesanan
+            WHERE pb.id_pembayaran = $1
+            FOR UPDATE OF pb, p`,
+            [id]
+        );
+
+        if (cekLama.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({
+                pesan: "Pembayaran tidak ditemukan"
+            });
+        }
+
+        const dataLama = cekLama.rows[0];
+        if (dataLama.status_pembayaran !== "menunggu") {
+            await client.query("ROLLBACK");
+            return res.status(409).json({
+                pesan: `Pembayaran dengan status ${dataLama.status_pembayaran} tidak dapat diubah lagi`
+            });
+        }
+
+        if (dataLama.status_pemesanan === "ditolak" || dataLama.status_pemesanan === "dibatalkan") {
+            await client.query("ROLLBACK");
+            return res.status(409).json({
+                pesan: "Pembayaran tidak dapat diverifikasi karena pemesanan sudah ditolak atau dibatalkan"
+            });
+        }
 
         const result = await client.query(
             `UPDATE pembayaran
@@ -237,20 +297,8 @@ router.put("/:id", verifikasiAdmin, async (req, res) => {
             [status_pembayaran, req.admin.id_admin, id]
         );
 
-        if (result.rows.length === 0) {
-            await client.query("ROLLBACK");
-            return res.status(404).json({
-                pesan: "Pembayaran tidak ditemukan"
-            });
-        }
-
         const dataPembayaran = result.rows[0];
-        let statusBayarPemesanan = "menunggu_verifikasi";
-        if (status_pembayaran === "terverifikasi") {
-            statusBayarPemesanan = "lunas";
-        } else if (status_pembayaran === "ditolak") {
-            statusBayarPemesanan = "ditolak";
-        }
+        const statusBayarPemesanan = status_pembayaran === "terverifikasi" ? "lunas" : "ditolak";
 
         await client.query(
             `UPDATE pemesanan SET status_pembayaran = $1 WHERE id_pemesanan = $2`,

@@ -47,6 +47,9 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
             data : result.rows[0]
         });
     }catch(err){
+        if(err.code === "23505"){
+            return res.status(409).json({pesan : "Nama fasilitas sudah ada"});
+        }
         console.error("terjadi kesalah saat menambah data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalahan pada server"
@@ -94,6 +97,9 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
             pesan : "data berhsil dihapus"
         });
     }catch(err){
+        if(err.code === "23503"){
+            return res.status(409).json({pesan : "Fasilitas masih digunakan pada kendaraan"});
+        }
         console.error("terjadi kesalahan saat hapus data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalahan pada server"

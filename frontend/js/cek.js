@@ -22,6 +22,7 @@ function statusBadge(status) {
 
 function renderHasil(data) {
     const kursi = data.kursi?.map((item) => item.nomor_kursi).join(", ") || "Tidak ada";
+    const rute = data.rute_asal && data.rute_tujuan ? `${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}` : "Sesuai permintaan";
     const pembayaran = data.pembayaran;
     const statusPembayaran = pembayaran?.status_pembayaran || data.status_pembayaran;
     const bolehBayar = !["ditolak", "dibatalkan"].includes(data.status_pemesanan)
@@ -54,7 +55,7 @@ function renderHasil(data) {
                     <div class="col-md-6">
                         <h5>Detail Perjalanan</h5>
                         <div><small class="text-muted">Kendaraan</small><div>${escapeHTML(data.nama_kendaraan)} (${escapeHTML(data.nomor_polisi)})</div></div>
-                        <div class="mt-2"><small class="text-muted">Rute</small><div>${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}</div></div>
+                        <div class="mt-2"><small class="text-muted">Rute</small><div>${rute}</div></div>
                         <div class="mt-2"><small class="text-muted">Lokasi / Tujuan</small><div>${escapeHTML(data.lokasi_penjemputan)} - ${escapeHTML(data.tujuan)}</div></div>
                     </div>
                     <div class="col-md-6">

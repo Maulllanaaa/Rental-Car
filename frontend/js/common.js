@@ -1,5 +1,5 @@
 const API_URL = "http://localhost:5000/api";
-const UPLOADS_URL = "http://localhost:5000/uploads";
+const UPLOADS_URL = "http://localhost:5000/uploads/kendaraan";
 const DEFAULT_KENDARAAN = "assets/img/default-kendaraan.svg";
 
 function escapeHTML(value) {

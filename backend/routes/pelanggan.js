@@ -6,7 +6,13 @@ const verifikasiAdmin = require("../middleware/auth");
 
 router.get("/", verifikasiAdmin, async(req, res)=> {
     try {
-        const result = await pool.query("SELECT * FROM pelanggan ORDER BY id_pelanggan ASC");
+        const result = await pool.query(`
+            SELECT pl.*, COUNT(p.id_pemesanan)::int AS total_pemesanan
+            FROM pelanggan pl
+            LEFT JOIN pemesanan p ON pl.id_pelanggan = p.id_pelanggan
+            GROUP BY pl.id_pelanggan
+            ORDER BY pl.id_pelanggan DESC
+        `);
         res.status(200).json(result.rows);
     }catch(err) {
         console.error("Terjadi kesalahan saat mengambil data:", err.message);
@@ -47,13 +53,29 @@ router.post("/daftar", async(req, res)=> {
             });
         }
 
+        const cekAda = await pool.query(
+            "SELECT id_pelanggan, nama_pelanggan, nomor_whatsapp FROM pelanggan WHERE nomor_ktp = $1",
+            [ktpBersih]
+        );
+        if(cekAda.rows.length > 0){
+            const pelangganLama = cekAda.rows[0];
+            const waLama = String(pelangganLama.nomor_whatsapp || "").replace(/\D/g, "").replace(/^62/, "0");
+            if(waLama !== waBersih){
+                return res.status(409).json({
+                    pesan : "Nomor KTP sudah terdaftar dengan nomor WhatsApp berbeda"
+                });
+            }
+            return res.status(200).json({
+                pesan : "Data pelanggan sudah terdaftar",
+                data : {
+                    id_pelanggan : pelangganLama.id_pelanggan,
+                    nama_pelanggan : pelangganLama.nama_pelanggan
+                }
+            });
+        }
         const result = await pool.query(
             `INSERT INTO pelanggan (nama_pelanggan, nomor_ktp, nomor_whatsapp, email)
             VALUES ($1, $2, $3, $4)
-            ON CONFLICT (nomor_ktp) DO UPDATE SET
-                nama_pelanggan = EXCLUDED.nama_pelanggan,
-                nomor_whatsapp = EXCLUDED.nomor_whatsapp,
-                email = COALESCE(EXCLUDED.email, pelanggan.email)
             RETURNING id_pelanggan, nama_pelanggan`,
             [
                 nama_pelanggan.trim(),
@@ -160,6 +182,11 @@ router.put("/:id", verifikasiAdmin, async(req, res)=> {
             data : result.rows[0]
         });
     }catch(err) {
+        if (err.code === "23505") {
+            return res.status(409).json({
+                pesan : "Nomor KTP sudah terdaftar"
+            });
+        }
         console.error("Terjadi keslahan saat mengubah data:", err.message);
         res.status(500).json({
             pesan : "Terjadi kesalahan pada server"
@@ -183,6 +210,11 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=> {
             data : result.rows[0]
         });
     }catch(err) {
+        if (err.code === "23503") {
+            return res.status(409).json({
+                pesan : "Pelanggan tidak dapat dihapus karena masih memiliki data pemesanan"
+            });
+        }
         console.error("Terjadi keslahan saat menghapus data:", err.message);
         res.status(500).json({
             pesan : "Terjadi kesalahan pada server"

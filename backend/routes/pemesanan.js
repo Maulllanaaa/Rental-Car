@@ -28,10 +28,10 @@ function buatKodePemesanan() {
 async function verifikasiCaptcha(token) {
     const secret = process.env.CAPTCHA_SECRET_KEY;
     if (!secret) {
-        return true;
+        return { ok: false, status: 503, pesan: "Verifikasi keamanan belum aktif. Silakan coba lagi nanti" };
     }
     if (!token) {
-        return false;
+        return { ok: false, status: 400, pesan: "Silakan selesaikan verifikasi keamanan terlebih dahulu" };
     }
 
     const provider = (process.env.CAPTCHA_PROVIDER || "turnstile").toLowerCase();
@@ -52,8 +52,14 @@ async function verifikasiCaptcha(token) {
         body: body.toString()
     });
 
+    if (!response.ok) {
+        return { ok: false, status: 503, pesan: "Layanan verifikasi keamanan sedang tidak dapat diakses" };
+    }
     const data = await response.json();
-    return data.success === true;
+    if (data.success !== true) {
+        return { ok: false, status: 400, pesan: "Verifikasi keamanan gagal. Silakan coba lagi" };
+    }
+    return { ok: true };
 }
 
 router.post("/checkout", async (req, res) => {
@@ -71,10 +77,10 @@ router.post("/checkout", async (req, res) => {
             captcha_token
         } = req.body;
 
-        const captchaValid = await verifikasiCaptcha(captcha_token);
-        if (!captchaValid) {
-            return res.status(400).json({
-                pesan: "Verifikasi CAPTCHA gagal. Silakan coba lagi"
+        const hasilCaptcha = await verifikasiCaptcha(captcha_token);
+        if (!hasilCaptcha.ok) {
+            return res.status(hasilCaptcha.status).json({
+                pesan: hasilCaptcha.pesan
             });
         }
 
@@ -129,7 +135,7 @@ router.post("/checkout", async (req, res) => {
             JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
             JOIN kategori kt ON k.id_kategori = kt.id_kategori
             WHERE j.id_jadwal = $1
-            FOR UPDATE OF j`,
+            FOR UPDATE OF j, k`,
             [id_jadwal]
         );
 
@@ -210,34 +216,53 @@ router.post("/checkout", async (req, res) => {
             totalHarga = Number(jadwal.harga) * daftarIdKursi.length;
         } else {
             const cekDoubleBooking = await client.query(
-                `SELECT id_pemesanan
-                FROM pemesanan
-                WHERE id_jadwal = $1
-                  AND status_pemesanan NOT IN ('ditolak', 'dibatalkan')
+                `SELECT p.id_pemesanan
+                FROM pemesanan p
+                JOIN jadwal j2 ON p.id_jadwal = j2.id_jadwal
+                WHERE j2.id_kendaraan = $1
+                  AND p.status_pemesanan NOT IN ('ditolak', 'dibatalkan')
+                  AND j2.waktu_berangkat < COALESCE($3::timestamp, $2::timestamp + INTERVAL '1 day')
+                  AND COALESCE(j2.waktu_kembali, j2.waktu_berangkat + INTERVAL '1 day') > $2::timestamp
                 LIMIT 1`,
-                [jadwal.id_jadwal]
+                [jadwal.id_kendaraan, jadwal.waktu_berangkat, jadwal.waktu_kembali]
             );
 
             if (cekDoubleBooking.rows.length > 0) {
                 await client.query("ROLLBACK");
                 return res.status(409).json({
-                    pesan: "Kendaraan pada jadwal ini sudah dipesan pelanggan lain"
+                    pesan: "Kendaraan sudah dipesan pada rentang waktu yang bertabrakan"
                 });
             }
         }
 
-        const hasilPelanggan = await client.query(
-            `INSERT INTO pelanggan (nama_pelanggan, nomor_ktp, nomor_whatsapp, email)
-            VALUES ($1, $2, $3, $4)
-            ON CONFLICT (nomor_ktp) DO UPDATE SET
-                nama_pelanggan = EXCLUDED.nama_pelanggan,
-                nomor_whatsapp = EXCLUDED.nomor_whatsapp,
-                email = COALESCE(EXCLUDED.email, pelanggan.email)
-            RETURNING id_pelanggan, nama_pelanggan`,
-            [nama_pelanggan.trim(), ktpBersih, waBersih, emailBersih]
+        const cekPelanggan = await client.query(
+            `SELECT id_pelanggan, nama_pelanggan, nomor_whatsapp
+            FROM pelanggan
+            WHERE nomor_ktp = $1`,
+            [ktpBersih]
         );
-
-        const pelanggan = hasilPelanggan.rows[0];
+        let pelanggan = null;
+        if (cekPelanggan.rows.length > 0) {
+            const pelangganLama = cekPelanggan.rows[0];
+            if (normalisasiNomorWa(pelangganLama.nomor_whatsapp) !== waBersih) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({
+                    pesan: "Nomor KTP sudah terdaftar dengan nomor WhatsApp lain. Gunakan nomor WhatsApp yang sama atau hubungi admin"
+                });
+            }
+            pelanggan = {
+                id_pelanggan: pelangganLama.id_pelanggan,
+                nama_pelanggan: pelangganLama.nama_pelanggan
+            };
+        } else {
+            const hasilPelanggan = await client.query(
+                `INSERT INTO pelanggan (nama_pelanggan, nomor_ktp, nomor_whatsapp, email)
+                VALUES ($1, $2, $3, $4)
+                RETURNING id_pelanggan, nama_pelanggan`,
+                [nama_pelanggan.trim(), ktpBersih, waBersih, emailBersih]
+            );
+            pelanggan = hasilPelanggan.rows[0];
+        }
         const kodePemesanan = buatKodePemesanan();
 
         const hasilPemesanan = await client.query(
@@ -395,7 +420,6 @@ router.post("/cek", async (req, res) => {
             [data.id_pemesanan]
         );
 
-        // Sensor nomor KTP sebelum dikirim ke response publik
         const ktpTersensor = data.nomor_ktp.slice(0, 4) + "********" + data.nomor_ktp.slice(-4);
 
         res.status(200).json({
@@ -520,6 +544,13 @@ router.patch("/:id/status", verifikasiAdmin, async (req, res) => {
         const { id } = req.params;
         const { status_pemesanan } = req.body;
         const statusValid = ["menunggu", "dikonfirmasi", "ditolak", "selesai", "dibatalkan"];
+        const transisiValid = {
+            menunggu: ["dikonfirmasi", "ditolak", "dibatalkan"],
+            dikonfirmasi: ["selesai", "dibatalkan"],
+            selesai: [],
+            ditolak: [],
+            dibatalkan: []
+        };
 
         if (!statusValid.includes(status_pemesanan)) {
             return res.status(400).json({
@@ -529,6 +560,33 @@ router.patch("/:id/status", verifikasiAdmin, async (req, res) => {
 
         await client.query("BEGIN");
 
+        const cekLama = await client.query(
+            "SELECT status_pemesanan FROM pemesanan WHERE id_pemesanan = $1 FOR UPDATE",
+            [id]
+        );
+
+        if (cekLama.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({
+                pesan: "Pemesanan tidak ditemukan"
+            });
+        }
+
+        const statusSekarang = cekLama.rows[0].status_pemesanan;
+        if (statusSekarang === status_pemesanan) {
+            await client.query("ROLLBACK");
+            return res.status(200).json({
+                pesan: "Status pemesanan tidak berubah"
+            });
+        }
+
+        if (!(transisiValid[statusSekarang] || []).includes(status_pemesanan)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({
+                pesan: `Status pemesanan tidak dapat diubah dari ${statusSekarang} ke ${status_pemesanan}`
+            });
+        }
+
         const result = await client.query(
             `UPDATE pemesanan
             SET status_pemesanan = $1
@@ -537,14 +595,6 @@ router.patch("/:id/status", verifikasiAdmin, async (req, res) => {
             [status_pemesanan, id]
         );
 
-        if (result.rows.length === 0) {
-            await client.query("ROLLBACK");
-            return res.status(404).json({
-                pesan: "Pemesanan tidak ditemukan"
-            });
-        }
-
-        // Jika pesanan ditolak atau dibatalkan, lepaskan kursi agar bisa dipesan ulang
         if (status_pemesanan === "ditolak" || status_pemesanan === "dibatalkan") {
             await client.query(
                 "DELETE FROM pemesanan_kursi WHERE id_pemesanan = $1",

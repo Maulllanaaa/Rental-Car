@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detail Pemesanan | Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/admin.css" />
+  <script src="../js/common.js"></script>
+  <script src="../js/admin/auth.js"></script>
+  <script>AdminAuth.guard();</script>
+</head>
+<body data-admin-page="pemesanan">
+  <div data-admin-sidebar></div>
+  <main class="admin-main">
+    <header class="admin-topbar">
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary admin-sidebar-toggle" id="tombolSidebar"><i class="bi bi-list"></i></button>
+        <div><h1 class="h5 fw-bold mb-0">Detail Pemesanan</h1><small class="text-muted">Verifikasi, ubah status, dan konfirmasi WhatsApp</small></div>
+      </div>
+      <a href="pemesanan.html" class="btn btn-outline-primary btn-sm">Kembali</a>
+    </header>
+    <div class="admin-content">
+      <div id="pesan"></div>
+      <div id="kontenDetail" class="text-center py-5 text-muted">Memuat detail pemesanan...</div>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/admin/layout.js"></script>
+  <script src="../js/admin/pemesanan-detail.js"></script>
+</body>
+</html>

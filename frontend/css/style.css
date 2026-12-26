@@ -1,9 +1,22 @@
-
-/* ================= GLOBAL ================= */
+:root {
+    --warna-utama: #16324F;
+    --warna-utama-gelap: #0F2338;
+    --warna-aksen: #E09F1F;
+    --warna-aksen-gelap: #B45309;
+    --warna-latar: #F5F7FA;
+    --warna-permukaan: #FFFFFF;
+    --warna-teks: #1F2933;
+    --warna-redup: #4E5D6C;
+    --warna-garis: #D5DCE4;
+    --warna-lembut: #EBF0F5;
+    --radius-kartu: 10px;
+    --radius-kontrol: 8px;
+}
 
 body {
-    font-family: Arial, sans-serif;
-    color: #212529;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background-color: var(--warna-latar);
+    color: var(--warna-teks);
 }
 
 html {
@@ -11,116 +24,232 @@ html {
 }
 
 section {
-    scroll-margin-top: 75px;
+    scroll-margin-top: 76px;
 }
 
+a[href], button:not(:disabled), select:not(:disabled), label[for], input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+}
 
-/* ================= HERO ================= */
+:disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
+:focus-visible {
+    outline: 3px solid var(--warna-aksen-gelap);
+    outline-offset: 2px;
+}
+
+.navbar-rental {
+    background-color: var(--warna-utama);
+    border-bottom: 1px solid var(--warna-utama-gelap);
+}
+
+.navbar-rental .navbar-brand,
+.navbar-rental .nav-link {
+    color: #FFFFFF;
+}
+
+.navbar-rental .nav-link {
+    color: #D6E2EE;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.navbar-rental .nav-link:hover,
+.navbar-rental .nav-link.active {
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.btn {
+    border-radius: var(--radius-kontrol);
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.btn-primary {
+    background-color: var(--warna-utama);
+    border-color: var(--warna-utama);
+    color: #FFFFFF;
+}
+
+.btn-primary:hover,
+.btn-primary:active {
+    background-color: var(--warna-utama-gelap);
+    border-color: var(--warna-utama-gelap);
+}
+
+.btn-outline-primary {
+    color: var(--warna-utama);
+    border-color: var(--warna-utama);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:active,
+.filter-btn.active {
+    background-color: var(--warna-utama);
+    border-color: var(--warna-utama);
+    color: #FFFFFF;
+}
+
+.btn-accent {
+    background-color: var(--warna-aksen);
+    border-color: var(--warna-aksen);
+    color: #111827;
+    font-weight: 600;
+}
+
+.btn-accent:hover,
+.btn-accent:active {
+    background-color: #C98C16;
+    border-color: #C98C16;
+    color: #111827;
+}
+
+.text-primary {
+    color: var(--warna-utama) !important;
+}
+
+.bg-primary {
+    background-color: var(--warna-utama) !important;
+}
+
+.text-muted {
+    color: var(--warna-redup) !important;
+}
+
+.form-control,
+.form-select {
+    min-height: 44px;
+    border-color: #9AA5B1;
+    border-radius: var(--radius-kontrol);
+}
+
+.card {
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius-kartu);
+    background-color: var(--warna-permukaan);
+}
 
 .hero-section {
-    background: linear-gradient(135deg, #0d6efd, #084298);
-    color: white;
-    padding: 90px 0;
+    background-color: var(--warna-utama);
+    color: #FFFFFF;
+    padding: 72px 0;
 }
 
 .hero-section h1 {
-    line-height: 1.3;
+    line-height: 1.2;
+}
+
+.hero-section .lead {
+    color: #D6E2EE;
 }
 
 .hero-section img {
     width: 100%;
-    max-height: 380px;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    max-height: 360px;
     object-fit: cover;
+    border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-
-/* ================= SERVICE ================= */
-
 .service-card {
-    transition: 0.3s;
-    border-radius: 15px;
+    transition: border-color 0.2s ease;
 }
 
 .service-card:hover {
-    transform: translateY(-5px);
+    border-color: var(--warna-utama);
 }
 
 .service-icon {
-    width: 65px;
-    height: 65px;
-    background: #e7f1ff;
-    color: #0d6efd;
+    width: 52px;
+    height: 52px;
+    background: var(--warna-lembut);
+    color: var(--warna-utama);
     display: flex;
     justify-content: center;
     align-items: center;
-    border-radius: 15px;
-    font-size: 30px;
+    border-radius: var(--radius-kontrol);
+    font-size: 24px;
 }
 
-
-/* ================= VEHICLE ================= */
-
 .vehicle-card {
-    border: none;
-    border-radius: 15px;
     overflow: hidden;
-    transition: 0.3s;
+    transition: border-color 0.2s ease;
 }
 
 .vehicle-card:hover {
-    transform: translateY(-5px);
+    border-color: var(--warna-utama);
 }
 
 .vehicle-card img {
     width: 100%;
-    height: 210px;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    max-height: 210px;
     object-fit: cover;
 }
 
 .vehicle-price {
-    color: #0d6efd;
-    font-weight: bold;
-    font-size: 18px;
-}
-
-.filter-btn.active {
-    background-color: #0d6efd;
-    color: white;
-    border-color: #0d6efd;
+    color: var(--warna-utama);
+    font-weight: 700;
+    font-size: 1.125rem;
 }
 
 .badge-fasilitas {
-    background-color: #e7f1ff;
-    color: #0d6efd;
+    background-color: var(--warna-lembut);
+    color: var(--warna-utama);
     font-weight: 500;
+    border: 1px solid var(--warna-garis);
 }
-
-
-/* ================= FEATURE ================= */
 
 .feature-icon {
-    font-size: 40px;
-    color: #0d6efd;
+    font-size: 32px;
+    color: var(--warna-utama);
 }
 
-
-/* ================= FOOTER ================= */
-
-footer {
-    margin-top: 30px;
+.footer-rental {
+    background-color: var(--warna-utama-gelap);
+    color: #FFFFFF;
+    margin-top: 32px;
 }
 
+.footer-rental .text-footer-muted {
+    color: #D6E2EE;
+}
 
-/* ================= RESPONSIVE ================= */
-
-@media (max-width: 768px) {
-
+@media (max-width: 767.98px) {
     .hero-section {
-        padding: 60px 0;
+        padding: 40px 0;
     }
 
     .hero-section h1 {
-        font-size: 35px;
+        font-size: 1.85rem;
     }
 
+    .hero-section .btn {
+        width: 100%;
+    }
+
+    .navbar-rental .btn {
+        width: 100%;
+        margin-top: 8px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }

@@ -24,12 +24,13 @@ function tampilkanSesiKosong() {
 
 function tampilkanRingkasan(data) {
     const kursi = data.kursi?.map((item) => item.nomor_kursi).join(", ") || "Tidak ada";
+    const rute = data.rute_asal && data.rute_tujuan ? `${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}` : "Sesuai permintaan";
     ringkasanPemesanan.innerHTML = `
         <div class="row g-3">
             <div class="col-md-6"><small class="text-muted d-block">Kode Booking</small><strong>${escapeHTML(data.kode_pemesanan)}</strong></div>
             <div class="col-md-6"><small class="text-muted d-block">Total Tagihan</small><strong class="text-primary">${formatRupiah(data.total_harga)}</strong></div>
             <div class="col-md-6"><small class="text-muted d-block">Kendaraan</small>${escapeHTML(data.nama_kendaraan)} (${escapeHTML(data.nomor_polisi)})</div>
-            <div class="col-md-6"><small class="text-muted d-block">Rute</small>${escapeHTML(data.rute_asal)} - ${escapeHTML(data.rute_tujuan)}</div>
+            <div class="col-md-6"><small class="text-muted d-block">Rute</small>${rute}</div>
             <div class="col-md-6"><small class="text-muted d-block">Berangkat</small>${formatTanggal(data.waktu_berangkat)}</div>
             <div class="col-md-6"><small class="text-muted d-block">Kursi</small>${escapeHTML(kursi)}</div>
         </div>
@@ -56,6 +57,15 @@ async function muatPemesanan() {
         }
         dataPemesanan = hasil.data;
         tampilkanRingkasan(dataPemesanan);
+        if (["ditolak", "dibatalkan"].includes(dataPemesanan.status_pemesanan)) {
+            tampilkanPesan(pesan, "danger", "Pemesanan ini sudah dibatalkan atau ditolak.");
+            return;
+        }
+        if (dataPemesanan.status_pembayaran === "lunas" || dataPemesanan.status_pembayaran === "menunggu_verifikasi") {
+            const ket = dataPemesanan.status_pembayaran === "lunas" ? "Pembayaran sudah lunas." : "Bukti pembayaran sudah dikirim dan sedang menunggu verifikasi admin.";
+            pesan.innerHTML = `<div class="alert alert-info">${ket}</div><a href="tiket.html" class="btn btn-primary mb-3">Lihat Tiket / Invoice</a>`;
+            return;
+        }
         jumlahBayar.value = Number(dataPemesanan.total_harga);
         formPembayaran.hidden = false;
     } catch (error) {

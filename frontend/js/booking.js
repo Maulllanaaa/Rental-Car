@@ -18,7 +18,7 @@ function normalisasiWa(nomor){
 }
 function siapkanCaptcha(){
     if(!TURNSTILE_SITE_KEY){
-        wadahCaptcha.innerHTML = `<div class="alert alert-light border small mb-0"><i class="bi bi-shield-check text-primary me-1"></i>Verifikasi anti-bot aktif saat <code>TURNSTILE_SITE_KEY</code> diisi untuk pengujian akhir.</div>`;
+        wadahCaptcha.innerHTML = `<div class="alert alert-warning small mb-0"><i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>Verifikasi keamanan belum tersedia saat ini.</div>`;
         return;
     }
     const script = document.createElement("script");

@@ -47,6 +47,9 @@ router.post("/", verifikasiAdmin, async(req, res)=>{
             data : result.rows[0]
         });
     }catch(err){
+        if(err.code === "23505"){
+            return res.status(409).json({pesan : "Nama kategori sudah ada"});
+        }
         console.error("terjadi kesalhan sata menambahkan data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalahan pada server"
@@ -96,6 +99,9 @@ router.delete("/:id", verifikasiAdmin, async(req, res)=>{
             data : result.rows[0]
         });
     }catch(err){
+        if(err.code === "23503"){
+            return res.status(409).json({pesan : "Kategori masih digunakan oleh data kendaraan"});
+        }
         console.error("terjadi kesalhan saat menghapus data", err.message);
         res.status(500).json({
             pesan : "terjadi kesalahn pada server"

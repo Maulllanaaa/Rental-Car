@@ -7,6 +7,8 @@ function normalisasiWhatsapp(nomor) {
     let hasil = String(nomor || "").replace(/\D/g, "");
     if (hasil.startsWith("0")) {
         hasil = "62" + hasil.slice(1);
+    }else if(hasil.startsWith("8")){
+        hasil = "62" + hasil;
     }
     return hasil;
 }

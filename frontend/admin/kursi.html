@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kelola Kursi Bus | Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/admin.css" />
+  <script src="../js/common.js"></script>
+  <script src="../js/admin/auth.js"></script>
+  <script>AdminAuth.guard();</script>
+</head>
+<body data-admin-page="kursi">
+  <div data-admin-sidebar></div>
+  <main class="admin-main">
+    <header class="admin-topbar">
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary admin-sidebar-toggle" id="tombolSidebar"><i class="bi bi-list"></i></button>
+        <div><h1 class="h5 fw-bold mb-0">Kelola Kursi Bus</h1><small class="text-muted">Konfigurasi nomor kursi per kendaraan</small></div>
+      </div>
+      <span class="text-muted d-none d-sm-inline" id="namaAdminTopbar"></span>
+    </header>
+    <div class="admin-content">
+      <div id="pesan"></div>
+      <div class="row g-4">
+        <div class="col-lg-4">
+          <div class="card admin-table-card mb-4">
+            <div class="card-header py-3"><h2 class="h6 fw-bold mb-0">Tambah Kursi Satuan</h2></div>
+            <form class="card-body" id="formSatuan">
+              <div class="mb-3"><label class="form-label">Kendaraan</label><select id="id_kendaraan" class="form-select" required></select></div>
+              <div class="mb-3"><label class="form-label">Nomor Kursi</label><input type="text" id="nomor_kursi" class="form-control" placeholder="Contoh: 1A" required /></div>
+              <div class="mb-3"><label class="form-label">Tipe Kursi</label><input type="text" id="tipe_kursi" class="form-control" value="reguler" /></div>
+              <button type="submit" class="btn btn-primary w-100">Tambah Kursi</button>
+            </form>
+          </div>
+          <div class="card admin-table-card">
+            <div class="card-header py-3"><h2 class="h6 fw-bold mb-0">Buat Kursi Otomatis (2-2)</h2></div>
+            <form class="card-body" id="formGenerate">
+              <div class="mb-3"><label class="form-label">Kendaraan</label><select id="gen_kendaraan" class="form-select" required></select></div>
+              <div class="mb-3"><label class="form-label">Jumlah Kursi</label><input type="number" id="gen_jumlah" class="form-control" min="1" max="100" value="20" required /></div>
+              <button type="submit" class="btn btn-outline-primary w-100">Generate Kursi</button>
+            </form>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div class="card admin-table-card">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <h2 class="h6 fw-bold mb-0">Daftar Kursi</h2>
+              <select id="filterKendaraan" class="form-select form-select-sm w-auto"><option value="">Semua Kendaraan</option></select>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead><tr><th>ID</th><th>Kendaraan</th><th>Nomor Kursi</th><th>Tipe</th><th>Aksi</th></tr></thead>
+                <tbody id="tabelData"><tr><td colspan="5" class="text-center text-muted py-4">Memuat data...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../js/admin/layout.js"></script>
+  <script src="../js/admin/kursi.js"></script>
+</body>
+</html>
