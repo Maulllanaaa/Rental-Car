@@ -18,19 +18,19 @@ function formatRupiah(angka) {
     return "Rp " + Number(angka || 0).toLocaleString("id-ID");
 }
 
-function formatTanggal(tanggal) {
+function formatTanggalSewa(tanggal) {
     if (!tanggal) {
         return "-";
     }
+    const tanggalSaja = String(tanggal).slice(0, 10);
+    return new Date(`${tanggalSaja}T00:00:00`).toLocaleDateString("id-ID", {
+        dateStyle: "long"
+    });
+}
 
-    function formatTanggalSewa(tanggal) {
-        if (!tanggal) {
-            return "-";
-        }
-        const tanggalSaja = String(tanggal).slice(0, 10);
-        return new Date(`${tanggalSaja}T00:00:00`).toLocaleDateString("id-ID", {
-            dateStyle: "long"
-        });
+function formatTanggal(tanggal) {
+    if (!tanggal) {
+        return "-";
     }
     return new Date(tanggal).toLocaleString("id-ID", {
         dateStyle: "long",

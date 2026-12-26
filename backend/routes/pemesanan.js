@@ -4,14 +4,7 @@ const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
 const {BIAYA_SOPIR_PER_HARI} = require("../rental-config");
-
-function normalisasiNomorWa(nomor) {
-    let hasil = String(nomor || "").replace(/\D/g, "");
-    if (hasil.startsWith("62")) {
-        hasil = "0" + hasil.slice(2);
-    }
-    return hasil;
-}
+const normalisasiNomorWa = require("../utils/normalisasi");
 
 function validasiEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -247,8 +240,11 @@ router.post("/checkout", async (req, res) => {
                 LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
                 WHERE COALESCE(p.id_kendaraan, j.id_kendaraan) = $1
                   AND p.status_pemesanan NOT IN ('ditolak', 'dibatalkan')
-                  AND COALESCE(p.tanggal_mulai, j.waktu_berangkat::date) < $3::date
-                  AND COALESCE(p.tanggal_kembali, COALESCE(j.waktu_kembali::date, j.waktu_berangkat::date + 1)) > $2::date
+                  AND COALESCE(p.tanggal_mulai, j.waktu_berangkat::date) < GREATEST($3::date, $2::date + 1)
+                  AND GREATEST(
+                      COALESCE(p.tanggal_kembali, COALESCE(j.waktu_kembali::date, j.waktu_berangkat::date)),
+                      COALESCE(p.tanggal_mulai, j.waktu_berangkat::date) + 1
+                  ) > $2::date
                 LIMIT 1`,
                 [id_kendaraan, tanggal_mulai, tanggal_kembali]
             );

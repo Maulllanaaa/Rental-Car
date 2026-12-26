@@ -7,7 +7,9 @@ const modalForm = new bootstrap.Modal(document.getElementById("modalForm"));
 const modalFasilitas = new bootstrap.Modal(document.getElementById("modalFasilitas"));
 const formFasilitas = document.getElementById("formFasilitas");
 const daftarCheckboxFasilitas = document.getElementById("daftarCheckboxFasilitas");
+const btnSimpanFasilitas = document.getElementById("btnSimpanFasilitas");
 let daftarKendaraan = [];
+let sesiFasilitas = 0;
 
 async function muatKategori(){
     const response = await AdminAuth.apiFetch("/kategori");
@@ -110,19 +112,23 @@ window.hapusData = async(id)=>{
     }
 };
 window.bukaFasilitas = async(id)=>{
+    const tokenSesi = ++sesiFasilitas;
     const item = daftarKendaraan.find((k)=> Number(k.id_kendaraan) === Number(id));
     document.getElementById("fasilitasKendaraanId").value = id;
     document.getElementById("pesanModalFasilitas").innerHTML = "";
     document.getElementById("judulModalFasilitas").textContent = `Fasilitas - ${item ? item.nama_kendaraan : ""}`;
     daftarCheckboxFasilitas.innerHTML = "Memuat fasilitas...";
+    btnSimpanFasilitas.disabled = true;
     modalFasilitas.show();
     try{
         const [resSemua, resTerpasang] = await Promise.all([
             AdminAuth.apiFetch("/fasilitas"),
             AdminAuth.apiFetch(`/kendaraan/${id}/fasilitas`)
         ]);
+        if(tokenSesi !== sesiFasilitas) return;
         const semua = await resSemua.json();
         const terpasang = await resTerpasang.json();
+        if(tokenSesi !== sesiFasilitas) return;
         const terpasangSet = new Set(terpasang.map((item)=> Number(item.id_fasilitas)));
         if(semua.length === 0){
             daftarCheckboxFasilitas.innerHTML = `<p class="text-muted mb-0">Belum ada data fasilitas. Tambahkan di menu Fasilitas.</p>`;
@@ -133,10 +139,16 @@ window.bukaFasilitas = async(id)=>{
                 <input class="form-check-input check-fasilitas" type="checkbox" value="${item.id_fasilitas}" id="fas_${item.id_fasilitas}" ${terpasangSet.has(Number(item.id_fasilitas)) ? "checked" : ""}>
                 <label class="form-check-label" for="fas_${item.id_fasilitas}">${escapeHTML(item.nama_fasilitas)}</label>
             </div>`).join("");
+        btnSimpanFasilitas.disabled = false;
     }catch(error){
+        if(tokenSesi !== sesiFasilitas) return;
         daftarCheckboxFasilitas.innerHTML = `<div class="alert alert-danger mb-0">${escapeHTML(error.message)}</div>`;
     }
 };
+document.getElementById("modalFasilitas").addEventListener("hidden.bs.modal", ()=>{
+    sesiFasilitas++;
+    btnSimpanFasilitas.disabled = true;
+});
 formFasilitas.addEventListener("submit", async(event)=>{
     event.preventDefault();
     const id = document.getElementById("fasilitasKendaraanId").value;

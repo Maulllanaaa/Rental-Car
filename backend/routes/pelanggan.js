@@ -3,6 +3,7 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
+const normalisasiNomorWa = require("../utils/normalisasi");
 
 router.get("/", verifikasiAdmin, async(req, res)=> {
     try {
@@ -39,7 +40,7 @@ router.post("/daftar", async(req, res)=> {
             });
         }
 
-        const waBersih = nomor_whatsapp.replace(/\D/g, "").replace(/^62/, "0");
+        const waBersih = normalisasiNomorWa(nomor_whatsapp);
         if (!/^08\d{8,13}$/.test(waBersih)) {
             return res.status(400).json({
                 pesan : "Nomor WhatsApp tidak valid (contoh: 081234567890)"
@@ -59,7 +60,7 @@ router.post("/daftar", async(req, res)=> {
         );
         if(cekAda.rows.length > 0){
             const pelangganLama = cekAda.rows[0];
-            const waLama = String(pelangganLama.nomor_whatsapp || "").replace(/\D/g, "").replace(/^62/, "0");
+            const waLama = normalisasiNomorWa(pelangganLama.nomor_whatsapp);
             if(waLama !== waBersih){
                 return res.status(409).json({
                     pesan : "Nomor KTP sudah terdaftar dengan nomor WhatsApp berbeda"
@@ -126,6 +127,7 @@ router.post("/", verifikasiAdmin, async(req, res)=> {
             });
         }
 
+        const waBersih = normalisasiNomorWa(nomor_whatsapp);
         const result = await pool.query(
             `INSERT INTO pelanggan (nama_pelanggan, nomor_ktp, nomor_whatsapp, email)
             VALUES ($1, $2, $3, $4)
@@ -133,7 +135,7 @@ router.post("/", verifikasiAdmin, async(req, res)=> {
             [
                 nama_pelanggan,
                 nomor_ktp,
-                nomor_whatsapp,
+                waBersih,
                 email || null
             ]);
 
@@ -160,13 +162,14 @@ router.put("/:id", verifikasiAdmin, async(req, res)=> {
             });
         }
 
+        const waBersih = normalisasiNomorWa(nomor_whatsapp);
         const result = await pool.query(
             `UPDATE pelanggan SET nama_pelanggan = $1, nomor_ktp = $2, nomor_whatsapp = $3, email = $4
             WHERE id_pelanggan = $5 RETURNING *`,
             [
                 nama_pelanggan,
                 nomor_ktp,
-                nomor_whatsapp,
+                waBersih,
                 email || null,
                 id
             ]);
