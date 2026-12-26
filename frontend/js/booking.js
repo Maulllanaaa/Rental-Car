@@ -1,4 +1,3 @@
-const TURNSTILE_SITE_KEY = "1x00000000000000000000AA";
 const formPemesanan = document.getElementById("formPemesanan");
 const ringkasanPerjalanan = document.getElementById("ringkasanPerjalanan");
 const pesan = document.getElementById("pesan");
@@ -28,21 +27,37 @@ let dataJadwal = null;
 let dataKendaraan = null;
 let adalahBus = false;
 let captchaWidgetId = null;
+let captchaProvider = "";
 
 function normalisasiWa(nomor){
     return String(nomor || "").replace(/\D/g, "").replace(/^62/, "0");
 }
-function siapkanCaptcha(){
-    if(!TURNSTILE_SITE_KEY){
-        wadahCaptcha.innerHTML = `<div class="alert alert-warning small mb-0"><i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>Verifikasi keamanan belum tersedia saat ini.</div>`;
+async function siapkanCaptcha(){
+    let konfigurasi;
+    try{
+        const response = await fetch(`${API_URL}/config/captcha`);
+        if(!response.ok) throw new Error("Konfigurasi CAPTCHA tidak tersedia.");
+        konfigurasi = await response.json();
+    }catch(error){
+        konfigurasi = {aktif: false};
+    }
+    if(!konfigurasi.aktif){
+        wadahCaptcha.hidden = true;
         return;
     }
+    captchaProvider = konfigurasi.provider;
     const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.src = captchaProvider === "recaptcha"
+        ? "https://www.google.com/recaptcha/api.js?render=explicit"
+        : "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     script.async = true;
     script.defer = true;
     script.onload = ()=>{
-        captchaWidgetId = window.turnstile.render(wadahCaptcha, {sitekey: TURNSTILE_SITE_KEY});
+        if(captchaProvider === "recaptcha"){
+            captchaWidgetId = window.grecaptcha.render(wadahCaptcha, {sitekey: konfigurasi.site_key});
+        }else{
+            captchaWidgetId = window.turnstile.render(wadahCaptcha, {sitekey: konfigurasi.site_key});
+        }
     };
     document.head.appendChild(script);
 }
@@ -160,7 +175,10 @@ formPemesanan.addEventListener("submit", async(event)=>{
     if(!/^08\d{8,13}$/.test(wa)) return tampilkanPesan(pesan, "danger", "Nomor WhatsApp tidak valid (contoh: 081234567890).");
     if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return tampilkanPesan(pesan, "danger", "Format email tidak valid.");
     let captchaToken = "";
-    if(TURNSTILE_SITE_KEY && window.turnstile && captchaWidgetId !== null){
+    if(captchaProvider === "recaptcha" && window.grecaptcha && captchaWidgetId !== null){
+        captchaToken = window.grecaptcha.getResponse(captchaWidgetId);
+        if(!captchaToken) return tampilkanPesan(pesan, "danger", "Silakan selesaikan verifikasi CAPTCHA terlebih dahulu.");
+    }else if(captchaProvider === "turnstile" && window.turnstile && captchaWidgetId !== null){
         captchaToken = window.turnstile.getResponse(captchaWidgetId);
         if(!captchaToken) return tampilkanPesan(pesan, "danger", "Silakan selesaikan verifikasi CAPTCHA terlebih dahulu.");
     }
@@ -201,7 +219,11 @@ formPemesanan.addEventListener("submit", async(event)=>{
         setTimeout(()=>{ window.location.href = "pembayaran.html"; }, 1000);
     }catch(error){
         tampilkanPesan(pesan, "danger", error.message);
-        if(TURNSTILE_SITE_KEY && window.turnstile && captchaWidgetId !== null) window.turnstile.reset(captchaWidgetId);
+        if(captchaProvider === "recaptcha" && window.grecaptcha && captchaWidgetId !== null){
+            window.grecaptcha.reset(captchaWidgetId);
+        }else if(captchaProvider === "turnstile" && window.turnstile && captchaWidgetId !== null){
+            window.turnstile.reset(captchaWidgetId);
+        }
         btnSubmit.disabled = false;
         btnSubmit.textContent = teksAsli;
     }

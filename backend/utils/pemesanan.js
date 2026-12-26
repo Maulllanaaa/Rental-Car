@@ -28,8 +28,9 @@ function tanggalHariIniWib() {
 
 async function verifikasiCaptcha(token) {
     const secret = process.env.CAPTCHA_SECRET_KEY;
-    if (!secret) {
-        return { ok: false, status: 503, pesan: "Verifikasi keamanan belum aktif. Silakan coba lagi nanti" };
+    const siteKey = process.env.CAPTCHA_SITE_KEY;
+    if (!secret || !siteKey) {
+        return { ok: true };
     }
     if (!token) {
         return { ok: false, status: 400, pesan: "Silakan selesaikan verifikasi keamanan terlebih dahulu" };

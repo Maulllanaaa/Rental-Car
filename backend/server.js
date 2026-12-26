@@ -25,6 +25,19 @@ app.get("/", (req, res)=>{
     res.send("Selamat datang di Server Backend Rental Kendaraan");
 });
 
+app.get("/api/config/captcha", (req, res)=>{
+    const provider = (process.env.CAPTCHA_PROVIDER || "turnstile").toLowerCase();
+    const siteKey = process.env.CAPTCHA_SITE_KEY;
+    if (!process.env.CAPTCHA_SECRET_KEY || !siteKey) {
+        return res.status(200).json({aktif: false});
+    }
+    res.status(200).json({
+        aktif: true,
+        provider: provider === "recaptcha" ? "recaptcha" : "turnstile",
+        site_key: siteKey
+    });
+});
+
 const authRoutes = require("./routes/auth");
 app.use("/api/auth/login", limiterLogin);
 app.use("/api/auth", authRoutes);
