@@ -1,69 +1,12 @@
 const express = require("express");
-const crypto = require("crypto");
 const router = express.Router();
 const pool = require("../db");
 const verifikasiAdmin = require("../middleware/auth");
-const {BIAYA_SOPIR_PER_HARI} = require("../rental-config");
 const normalisasiNomorWa = require("../utils/normalisasi");
-
-function validasiEmail(email) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-function buatKodePemesanan() {
-    const sekarang = new Date();
-    const tahun = sekarang.getFullYear();
-    const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
-    const tanggal = String(sekarang.getDate()).padStart(2, "0");
-    const acak = crypto.randomBytes(3).toString("hex").toUpperCase();
-    return `BK-${tahun}${bulan}${tanggal}-${acak}`;
-}
-
-function hitungHariSewa(tanggalMulai, tanggalKembali) {
-    const mulai = new Date(`${tanggalMulai}T00:00:00Z`);
-    const kembali = new Date(`${tanggalKembali}T00:00:00Z`);
-    if (Number.isNaN(mulai.getTime()) || Number.isNaN(kembali.getTime()) || kembali < mulai) {
-        return null;
-    }
-    return Math.max(1, Math.ceil((kembali - mulai) / 86400000));
-}
-
-async function verifikasiCaptcha(token) {
-    const secret = process.env.CAPTCHA_SECRET_KEY;
-    if (!secret) {
-        return { ok: false, status: 503, pesan: "Verifikasi keamanan belum aktif. Silakan coba lagi nanti" };
-    }
-    if (!token) {
-        return { ok: false, status: 400, pesan: "Silakan selesaikan verifikasi keamanan terlebih dahulu" };
-    }
-
-    const provider = (process.env.CAPTCHA_PROVIDER || "turnstile").toLowerCase();
-    const url = provider === "recaptcha"
-        ? "https://www.google.com/recaptcha/api/siteverify"
-        : "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-
-    const body = new URLSearchParams({
-        secret: secret,
-        response: token
-    });
-
-    const response = await fetch(url, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body: body.toString()
-    });
-
-    if (!response.ok) {
-        return { ok: false, status: 503, pesan: "Layanan verifikasi keamanan sedang tidak dapat diakses" };
-    }
-    const data = await response.json();
-    if (data.success !== true) {
-        return { ok: false, status: 400, pesan: "Verifikasi keamanan gagal. Silakan coba lagi" };
-    }
-    return { ok: true };
-}
+const {validasiEmail, verifikasiCaptcha} = require("../utils/pemesanan");
+const checkoutMobil = require("../services/checkout-mobil");
+const checkoutBus = require("../services/checkout-bus");
+const {cekDanSimpanPelanggan, simpanPemesanan} = require("../services/checkout-bersama");
 
 router.post("/checkout", async (req, res) => {
     const client = await pool.connect();
@@ -119,212 +62,39 @@ router.post("/checkout", async (req, res) => {
 
         await client.query("BEGIN");
 
-        let jadwal = null;
-        let kendaraan = null;
-        let adalahBus = false;
-        let jumlahHari = 1;
-        let biayaSopir = 0;
-        let totalHarga = 0;
-        let daftarIdKursi = [];
-        let daftarNomorKursi = [];
+        const dataCheckout = {
+            id_jadwal,
+            id_kendaraan,
+            tanggal_mulai,
+            tanggal_kembali,
+            jenis_sewa,
+            kursi,
+            lokasi_penjemputan,
+            lokasi_pengembalian,
+            tujuan
+        };
+        const hasilCheckout = id_jadwal
+            ? await checkoutBus(client, dataCheckout)
+            : await checkoutMobil(client, dataCheckout);
 
-        if (id_jadwal) {
-            const hasilJadwal = await client.query(
-                `SELECT j.id_jadwal, j.id_kendaraan, j.waktu_berangkat, j.waktu_kembali, j.harga,
-                    j.status AS status_jadwal, k.nama_kendaraan, k.status AS status_kendaraan,
-                    kt.nama_kategori
-                FROM jadwal j
-                JOIN kendaraan k ON j.id_kendaraan = k.id_kendaraan
-                JOIN kategori kt ON k.id_kategori = kt.id_kategori
-                WHERE j.id_jadwal = $1
-                FOR UPDATE OF j, k`,
-                [id_jadwal]
-            );
+        const pelanggan = await cekDanSimpanPelanggan(client, {
+            nama_pelanggan,
+            ktpBersih,
+            waBersih,
+            emailBersih
+        });
+        const pemesananBaru = await simpanPemesanan(client, {
+            ...dataCheckout,
+            ...hasilCheckout,
+            pelanggan
+        });
 
-            if (hasilJadwal.rows.length === 0) {
-                await client.query("ROLLBACK");
-                return res.status(404).json({pesan: "Jadwal tidak ditemukan"});
-            }
-
-            jadwal = hasilJadwal.rows[0];
-            adalahBus = String(jadwal.nama_kategori).toLowerCase() === "bus";
-            if (!adalahBus) {
-                await client.query("ROLLBACK");
-                return res.status(400).json({pesan: "Mobil harus dipesan dengan tanggal sewa"});
-            }
-            if (jadwal.status_jadwal !== "tersedia") {
-                await client.query("ROLLBACK");
-                return res.status(409).json({pesan: "Jadwal ini sudah tidak tersedia"});
-            }
-            if (jadwal.status_kendaraan !== "tersedia") {
-                await client.query("ROLLBACK");
-                return res.status(409).json({pesan: "Kendaraan sedang tidak tersedia"});
-            }
-
-            if (!Array.isArray(kursi) || kursi.length === 0) {
-                await client.query("ROLLBACK");
-                return res.status(400).json({pesan: "Silakan pilih minimal 1 kursi bus"});
-            }
-
-            daftarIdKursi = [...new Set(kursi.map((item) => Number(item)))];
-            if (daftarIdKursi.some((item) => !Number.isInteger(item) || item <= 0)) {
-                await client.query("ROLLBACK");
-                return res.status(400).json({pesan: "Data kursi yang dipilih tidak valid"});
-            }
-
-            const cekKursiKendaraan = await client.query(
-                `SELECT id_kursi, nomor_kursi
-                FROM kursi_kendaraan
-                WHERE id_kendaraan = $1 AND id_kursi = ANY($2::int[])`,
-                [jadwal.id_kendaraan, daftarIdKursi]
-            );
-            if (cekKursiKendaraan.rows.length !== daftarIdKursi.length) {
-                await client.query("ROLLBACK");
-                return res.status(400).json({pesan: "Ada kursi yang tidak terdaftar pada kendaraan ini"});
-            }
-
-            const cekKursiTerisi = await client.query(
-                `SELECT pk.id_kursi, kk.nomor_kursi
-                FROM pemesanan_kursi pk
-                JOIN kursi_kendaraan kk ON pk.id_kursi = kk.id_kursi
-                WHERE pk.id_jadwal = $1 AND pk.id_kursi = ANY($2::int[])`,
-                [jadwal.id_jadwal, daftarIdKursi]
-            );
-            if (cekKursiTerisi.rows.length > 0) {
-                await client.query("ROLLBACK");
-                const nomorBentrok = cekKursiTerisi.rows.map((item) => item.nomor_kursi).join(", ");
-                return res.status(409).json({pesan: `Kursi ${nomorBentrok} sudah dipesan pelanggan lain`});
-            }
-
-            daftarNomorKursi = cekKursiKendaraan.rows.map((item) => item.nomor_kursi);
-            totalHarga = Number(jadwal.harga) * daftarIdKursi.length;
-        } else {
-            if (!tanggal_mulai || !tanggal_kembali || !["dengan_sopir", "lepas_kunci"].includes(jenis_sewa)) {
-                await client.query("ROLLBACK");
-                return res.status(400).json({pesan: "Tanggal sewa dan jenis sewa wajib diisi"});
-            }
-
-            jumlahHari = hitungHariSewa(tanggal_mulai, tanggal_kembali);
-            if (!jumlahHari) {
-                await client.query("ROLLBACK");
-                return res.status(400).json({pesan: "Tanggal kembali tidak boleh sebelum tanggal mulai sewa"});
-            }
-
-            const hasilKendaraan = await client.query(
-                `SELECT k.id_kendaraan, k.nama_kendaraan, k.harga_per_hari, k.status AS status_kendaraan,
-                    kt.nama_kategori
-                FROM kendaraan k
-                JOIN kategori kt ON k.id_kategori = kt.id_kategori
-                WHERE k.id_kendaraan = $1
-                FOR UPDATE OF k`,
-                [id_kendaraan]
-            );
-            if (hasilKendaraan.rows.length === 0) {
-                await client.query("ROLLBACK");
-                return res.status(404).json({pesan: "Kendaraan tidak ditemukan"});
-            }
-
-            kendaraan = hasilKendaraan.rows[0];
-            if (String(kendaraan.nama_kategori).toLowerCase() !== "mobil") {
-                await client.query("ROLLBACK");
-                return res.status(400).json({pesan: "Kendaraan ini bukan mobil"});
-            }
-            if (kendaraan.status_kendaraan !== "tersedia") {
-                await client.query("ROLLBACK");
-                return res.status(409).json({pesan: "Kendaraan sedang tidak tersedia"});
-            }
-
-            const cekBentrok = await client.query(
-                `SELECT p.id_pemesanan
-                FROM pemesanan p
-                LEFT JOIN jadwal j ON p.id_jadwal = j.id_jadwal
-                WHERE COALESCE(p.id_kendaraan, j.id_kendaraan) = $1
-                  AND p.status_pemesanan NOT IN ('ditolak', 'dibatalkan')
-                  AND COALESCE(p.tanggal_mulai, j.waktu_berangkat::date) < GREATEST($3::date, $2::date + 1)
-                  AND GREATEST(
-                      COALESCE(p.tanggal_kembali, COALESCE(j.waktu_kembali::date, j.waktu_berangkat::date)),
-                      COALESCE(p.tanggal_mulai, j.waktu_berangkat::date) + 1
-                  ) > $2::date
-                LIMIT 1`,
-                [id_kendaraan, tanggal_mulai, tanggal_kembali]
-            );
-            if (cekBentrok.rows.length > 0) {
-                await client.query("ROLLBACK");
-                return res.status(409).json({pesan: "Mobil sudah dipesan pada rentang tanggal yang bertabrakan"});
-            }
-
-            biayaSopir = jenis_sewa === "dengan_sopir"
-                ? BIAYA_SOPIR_PER_HARI * jumlahHari
-                : 0;
-            totalHarga = Number(kendaraan.harga_per_hari) * jumlahHari + biayaSopir;
-        }
-
-        const cekPelanggan = await client.query(
-            `SELECT id_pelanggan, nama_pelanggan, nomor_whatsapp
-            FROM pelanggan
-            WHERE nomor_ktp = $1`,
-            [ktpBersih]
-        );
-        let pelanggan = null;
-        if (cekPelanggan.rows.length > 0) {
-            const pelangganLama = cekPelanggan.rows[0];
-            if (normalisasiNomorWa(pelangganLama.nomor_whatsapp) !== waBersih) {
-                await client.query("ROLLBACK");
-                return res.status(409).json({
-                    pesan: "Nomor KTP sudah terdaftar dengan nomor WhatsApp lain. Gunakan nomor WhatsApp yang sama atau hubungi admin"
-                });
-            }
-            pelanggan = {
-                id_pelanggan: pelangganLama.id_pelanggan,
-                nama_pelanggan: pelangganLama.nama_pelanggan
-            };
-        } else {
-            const hasilPelanggan = await client.query(
-                `INSERT INTO pelanggan (nama_pelanggan, nomor_ktp, nomor_whatsapp, email)
-                VALUES ($1, $2, $3, $4)
-                RETURNING id_pelanggan, nama_pelanggan`,
-                [nama_pelanggan.trim(), ktpBersih, waBersih, emailBersih]
-            );
-            pelanggan = hasilPelanggan.rows[0];
-        }
-
-        const kodePemesanan = buatKodePemesanan();
-        const hasilPemesanan = await client.query(
-            `INSERT INTO pemesanan (
-                kode_pemesanan, id_pelanggan, id_jadwal, id_kendaraan,
-                lokasi_penjemputan, lokasi_pengembalian, tujuan,
-                tanggal_mulai, tanggal_kembali, jenis_sewa,
-                biaya_sopir, jumlah_hari, total_harga,
-                status_pemesanan, status_pembayaran
-            )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-            RETURNING *`,
-            [
-                kodePemesanan,
-                pelanggan.id_pelanggan,
-                jadwal?.id_jadwal || null,
-                jadwal?.id_kendaraan || kendaraan.id_kendaraan,
-                lokasi_penjemputan.trim(),
-                lokasi_pengembalian.trim(),
-                tujuan.trim(),
-                jadwal ? null : tanggal_mulai,
-                jadwal ? null : tanggal_kembali,
-                jadwal ? null : jenis_sewa,
-                biayaSopir,
-                jumlahHari,
-                totalHarga,
-                "menunggu",
-                "belum_bayar"
-            ]
-        );
-
-        const pemesananBaru = hasilPemesanan.rows[0];
-        if (adalahBus) {
-            for (const idKursi of daftarIdKursi) {
+        if (hasilCheckout.daftar_id_kursi) {
+            for (const idKursi of hasilCheckout.daftar_id_kursi) {
                 await client.query(
                     `INSERT INTO pemesanan_kursi (id_pemesanan, id_jadwal, id_kendaraan, id_kursi)
                     VALUES ($1, $2, $3, $4)`,
-                    [pemesananBaru.id_pemesanan, jadwal.id_jadwal, jadwal.id_kendaraan, idKursi]
+                    [pemesananBaru.id_pemesanan, hasilCheckout.id_jadwal, hasilCheckout.id_kendaraan, idKursi]
                 );
             }
         }
@@ -335,18 +105,21 @@ router.post("/checkout", async (req, res) => {
             data: {
                 ...pemesananBaru,
                 nama_pelanggan: pelanggan.nama_pelanggan,
-                nama_kendaraan: jadwal?.nama_kendaraan || kendaraan.nama_kendaraan,
-                nama_kategori: jadwal?.nama_kategori || kendaraan.nama_kategori,
-                nama_layanan: jadwal ? "Bus" : "Sewa Mobil",
-                waktu_berangkat: jadwal?.waktu_berangkat || null,
-                waktu_kembali: jadwal?.waktu_kembali || null,
-                kursi: daftarNomorKursi
+                nama_kendaraan: hasilCheckout.nama_kendaraan,
+                nama_kategori: hasilCheckout.nama_kategori,
+                nama_layanan: hasilCheckout.nama_layanan,
+                waktu_berangkat: hasilCheckout.waktu_berangkat,
+                waktu_kembali: hasilCheckout.waktu_kembali,
+                kursi: hasilCheckout.kursi
             }
         });
     } catch (err) {
         await client.query("ROLLBACK");
         if (err.code === "23505") {
             return res.status(409).json({pesan: "Kursi atau kode pemesanan sudah digunakan, silakan coba lagi"});
+        }
+        if (err.status) {
+            return res.status(err.status).json({pesan: err.pesan});
         }
         console.error("Gagal memproses checkout pemesanan:", err.message);
         res.status(500).json({pesan: "Terjadi kesalahan pada server"});

@@ -1,4 +1,4 @@
-const TURNSTILE_SITE_KEY = "";
+const TURNSTILE_SITE_KEY = "1x00000000000000000000AA";
 const formPemesanan = document.getElementById("formPemesanan");
 const ringkasanPerjalanan = document.getElementById("ringkasanPerjalanan");
 const pesan = document.getElementById("pesan");
